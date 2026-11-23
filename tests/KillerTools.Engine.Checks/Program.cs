@@ -387,6 +387,10 @@ static void CheckReferenceTranslations()
     Equal("경고", ReferenceTranslations.Translate("group-policy-reference", "ko", "Warning"));
     Equal("방화벽 및 보안 어플라이언스", ReferenceTranslations.Translate("port-protocol-reference", "ko", "Firewall & Security Appliances"));
     Equal("Security", ReferenceTranslations.Translate("windows-event-lookup", "ko", "Security"));
+    Equal("Ruft ein oder mehrere Active Directory-Benutzerobjekte ab.", ReferenceTranslations.Translate("powershell-builder", "de", "Gets one or more Active Directory user objects."));
+    Equal("Firewalls und Sicherheitsgeräte", ReferenceTranslations.Translate("port-protocol-reference", "de", "Firewall & Security Appliances"));
+    Equal("1 つ以上の Active Directory ユーザーオブジェクトを取得します。", ReferenceTranslations.Translate("powershell-builder", "ja", "Gets one or more Active Directory user objects."));
+    Equal("ファイアウォールおよびセキュリティアプライアンス", ReferenceTranslations.Translate("port-protocol-reference", "ja", "Firewall & Security Appliances"));
 }
 
 static void CheckKillerCatalogs()

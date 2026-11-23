@@ -28,6 +28,7 @@
 - Expanded firewall port coverage for common MSP platforms, including Fortinet, UniFi, and Calyptix.
 - Added Slovenian reference translations while preserving technical identifiers and command values.
 - Added Swedish and Korean reference translations, including the newer firewall port descriptions.
+- Completed the PowerShell builder, JWT parser, calculator, Group Policy, and firewall port reference translations in every other language.
 - Added PHP2Shell, wp2shell, BlockStrap, and Comment2Shell to the CVE street names and named exploit chains.
 
 ## 0.2.0 - 2026-09-27
