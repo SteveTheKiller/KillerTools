@@ -358,7 +358,7 @@ static void CheckGroupPolicyLookup()
 
 static void CheckReferenceTranslations()
 {
-    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl"];
+    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl", "sv", "ko"];
     Equal(true, expectedLocales.SequenceEqual(ReferenceTranslations.SupportedLocales));
     foreach (var locale in expectedLocales)
     {
@@ -377,6 +377,16 @@ static void CheckReferenceTranslations()
     Equal("CurrentUser", ReferenceTranslations.Translate("powershell-builder", "sl", "CurrentUser"));
     Equal("Opozorilo", ReferenceTranslations.Translate("group-policy-reference", "sl", "Warning"));
     Equal("Security", ReferenceTranslations.Translate("windows-event-lookup", "sl", "Security"));
+    Equal("Hittades inte", ReferenceTranslations.Translate("http-status-codes", "sv", "Not Found"));
+    Equal("Hämtar ett eller flera Active Directory-användarobjekt.", ReferenceTranslations.Translate("powershell-builder", "sv", "Gets one or more Active Directory user objects."));
+    Equal("Varning", ReferenceTranslations.Translate("group-policy-reference", "sv", "Warning"));
+    Equal("Brandväggar och säkerhetsenheter", ReferenceTranslations.Translate("port-protocol-reference", "sv", "Firewall & Security Appliances"));
+    Equal("EmailAddress", ReferenceTranslations.Translate("powershell-builder", "sv", "EmailAddress"));
+    Equal("찾을 수 없음", ReferenceTranslations.Translate("http-status-codes", "ko", "Not Found"));
+    Equal("하나 이상의 Active Directory 사용자 개체를 가져옵니다.", ReferenceTranslations.Translate("powershell-builder", "ko", "Gets one or more Active Directory user objects."));
+    Equal("경고", ReferenceTranslations.Translate("group-policy-reference", "ko", "Warning"));
+    Equal("방화벽 및 보안 어플라이언스", ReferenceTranslations.Translate("port-protocol-reference", "ko", "Firewall & Security Appliances"));
+    Equal("Security", ReferenceTranslations.Translate("windows-event-lookup", "ko", "Security"));
 }
 
 static void CheckKillerCatalogs()
