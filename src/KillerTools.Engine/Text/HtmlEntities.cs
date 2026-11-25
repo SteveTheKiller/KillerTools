@@ -18,11 +18,12 @@ public static class HtmlEntities
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        // &amp; goes last so text like &amp;lt; decodes once, to &lt;, instead of twice.
         return text
-            .Replace("&amp;", "&", StringComparison.Ordinal)
             .Replace("&lt;", "<", StringComparison.Ordinal)
             .Replace("&gt;", ">", StringComparison.Ordinal)
             .Replace("&quot;", "\"", StringComparison.Ordinal)
-            .Replace("&#39;", "'", StringComparison.Ordinal);
+            .Replace("&#39;", "'", StringComparison.Ordinal)
+            .Replace("&amp;", "&", StringComparison.Ordinal);
     }
 }
