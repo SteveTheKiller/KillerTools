@@ -41,6 +41,7 @@ var checks = new (string Name, Action Run)[]
     ("DNS lookup", CheckDnsLookup),
     ("RDAP lookup", CheckRdapLookup),
     ("CVE lookup", CheckCveLookup),
+    ("injected HTTP clients skip shared caches", CheckInjectedClientsSkipSharedCaches),
     ("URL and CSV conversions", CheckUrlAndCsv),
     ("user agent parsing", CheckUserAgentParsing),
     ("phone number parsing", CheckPhoneNumberParsing),
@@ -599,6 +600,21 @@ static void CheckRdapLookup()
     Equal(new RdapEvent("registration", "1995-08-14T04:00:00Z"), result.Events.Single());
     Equal("A.IANA-SERVERS.NET", result.Nameservers.Single());
     Equal(true, result.DnssecSigned);
+}
+
+static void CheckInjectedClientsSkipSharedCaches()
+{
+    const string lookup = "{\"ldhName\":\"EXAMPLE.ORG\",\"status\":[],\"events\":[],\"nameservers\":[]}";
+    using (var first = new HttpClient(new RoutedHttpHandler("{\"services\":[[[\"com\"],[\"https://rdap.example.net/\"]]]}", lookup)))
+        Throws<InvalidOperationException>(() => DomainRdapLookup.LookupAsync("example.org", first).GetAwaiter().GetResult());
+    using (var second = new HttpClient(new RoutedHttpHandler("{\"services\":[[[\"org\"],[\"https://rdap.example.org/\"]]]}", lookup)))
+        Equal("EXAMPLE.ORG", DomainRdapLookup.LookupAsync("example.org", second).GetAwaiter().GetResult().Domain);
+
+    static string Cve(string description) => "{\"totalResults\":1,\"vulnerabilities\":[{\"cve\":{\"id\":\"CVE-2099-0001\",\"descriptions\":[{\"lang\":\"en\",\"value\":\"" + description + "\"}]}}]}";
+    using (var first = new HttpClient(new StaticHttpHandler(Cve("first"))))
+        Equal("first", CveLookup.LookupAsync("CVE-2099-0001", first).GetAwaiter().GetResult().Results.Single().Description);
+    using (var second = new HttpClient(new StaticHttpHandler(Cve("second"))))
+        Equal("second", CveLookup.LookupAsync("CVE-2099-0001", second).GetAwaiter().GetResult().Results.Single().Description);
 }
 
 static void CheckCveLookup()

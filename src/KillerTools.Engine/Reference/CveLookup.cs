@@ -40,13 +40,13 @@ public static partial class CveLookup
         int totalResults;
         if (aliasIds is not null)
         {
-            var pages = await Task.WhenAll(aliasIds.Take(10).Select(id => FetchAsync(id, true, client ?? Client, cancellationToken))).ConfigureAwait(false);
+            var pages = await Task.WhenAll(aliasIds.Take(10).Select(id => FetchAsync(id, true, client, cancellationToken))).ConfigureAwait(false);
             vulnerabilities = pages.SelectMany(Vulnerabilities).ToArray();
             totalResults = vulnerabilities.Length;
         }
         else
         {
-            var page = await FetchAsync(query, CveIdRegex().IsMatch(query), client ?? Client, cancellationToken).ConfigureAwait(false);
+            var page = await FetchAsync(query, CveIdRegex().IsMatch(query), client, cancellationToken).ConfigureAwait(false);
             vulnerabilities = Vulnerabilities(page).ToArray();
             totalResults = page.TryGetProperty("totalResults", out var total) && total.TryGetInt32(out var count) ? count : vulnerabilities.Length;
         }
@@ -54,10 +54,12 @@ public static partial class CveLookup
         return new CveLookupResult(totalResults, results, aliasIds);
     }
 
-    private static async Task<JsonElement> FetchAsync(string query, bool exact, HttpClient client, CancellationToken cancellationToken)
+    // Only the built-in client reads or fills the shared cache; an injected client always fetches.
+    private static async Task<JsonElement> FetchAsync(string query, bool exact, HttpClient? injected, CancellationToken cancellationToken)
     {
+        var client = injected ?? Client;
         var key = $"{(exact ? "id" : "keyword")}:{query}";
-        lock (CacheLock) if (Cache.TryGetValue(key, out var cached) && cached.Until > DateTimeOffset.UtcNow) return cached.Value;
+        if (injected is null) lock (CacheLock) if (Cache.TryGetValue(key, out var cached) && cached.Until > DateTimeOffset.UtcNow) return cached.Value;
         var url = exact
             ? $"{Proxy}?cveId={Uri.EscapeDataString(query.ToUpperInvariant())}"
             : $"{Proxy}?keywordSearch={Uri.EscapeDataString(query)}&keywordExactMatch=&resultsPerPage=10";
@@ -67,6 +69,7 @@ public static partial class CveLookup
         using var document = await ReadBoundedAsync(stream, cancellationToken).ConfigureAwait(false);
         if (!document.RootElement.TryGetProperty("vulnerabilities", out var values) || values.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Invalid CVE response");
         var root = document.RootElement.Clone();
+        if (injected is not null) return root;
         lock (CacheLock)
         {
             if (Cache.Count >= 64) Cache.Remove(Cache.Keys.First());
