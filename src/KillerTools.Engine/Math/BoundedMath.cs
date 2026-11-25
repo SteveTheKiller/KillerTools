@@ -4,13 +4,10 @@ namespace KillerTools.Engine.Math;
 
 public static class BoundedMath
 {
-    private const int MaxLength = 256;
-    private const int MaxDepth = 16;
     private static readonly HashSet<string> Functions = ["sqrt", "abs", "sin", "cos", "tan", "log", "log10", "exp", "floor", "ceil", "round", "min", "max"];
 
     public static double Evaluate(string expression)
     {
-        if (expression.Length > MaxLength) throw new FormatException("Expression too long");
         var parser = new Parser(expression);
         var root = parser.Parse();
         var count = 0;
@@ -125,20 +122,10 @@ public static class BoundedMath
             }
         }
 
-        private int _depth;
-
-        // Depth is counted while parsing so deep nesting fails before it can exhaust the stack.
-        private Node Nested(Func<Node> parse)
-        {
-            if (++_depth > MaxDepth) throw new FormatException("Expression too complex");
-            try { return parse(); }
-            finally { _depth--; }
-        }
-
         private Node ParseUnary()
         {
-            if (TryRead('+')) return new(NodeKind.Operator, Name: "+", Items: [Nested(ParseUnary)]);
-            if (TryRead('-')) return new(NodeKind.Operator, Name: "-", Items: [Nested(ParseUnary)]);
+            if (TryRead('+')) return new(NodeKind.Operator, Name: "+", Items: [ParseUnary()]);
+            if (TryRead('-')) return new(NodeKind.Operator, Name: "-", Items: [ParseUnary()]);
             return ParsePower();
         }
 
@@ -154,7 +141,7 @@ public static class BoundedMath
             SkipWhitespace();
             if (TryRead('('))
             {
-                var node = Nested(ParseExpression);
+                var node = ParseExpression();
                 Require(')');
                 return new(NodeKind.Parenthesis, Items: [node]);
             }
@@ -186,7 +173,7 @@ public static class BoundedMath
             var arguments = new List<Node>();
             if (!TryRead(')'))
             {
-                do { arguments.Add(Nested(ParseExpression)); } while (TryRead(','));
+                do { arguments.Add(ParseExpression()); } while (TryRead(','));
                 Require(')');
             }
             return new(NodeKind.Function, Name: name, Items: arguments);
