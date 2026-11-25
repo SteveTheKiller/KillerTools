@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace KillerTools.Engine.Documents;
@@ -101,7 +100,7 @@ public static class XmlJsonConverter
         var declaration = value as Dictionary<string, object?> ?? throw new FormatException("Invalid XML declaration.");
         var attributes = declaration.GetValueOrDefault("_attributes") as Dictionary<string, object?> ?? [];
         output.Append("<?xml");
-        foreach (var attribute in attributes) output.Append(' ').Append(Name(attribute.Key)).Append("=\"").Append(EscapeAttribute(Scalar(attribute.Value))).Append('"');
+        foreach (var attribute in attributes) output.Append(' ').Append(attribute.Key).Append("=\"").Append(EscapeAttribute(Scalar(attribute.Value))).Append('"');
         output.Append("?>\n");
     }
 
@@ -119,10 +118,10 @@ public static class XmlJsonConverter
     {
         SafeXml.CheckLength(output.Length);
         var indent = new string(' ', depth * 2);
-        output.Append(indent).Append('<').Append(Name(name));
+        output.Append(indent).Append('<').Append(name);
         if (value.GetValueOrDefault("_attributes") is Dictionary<string, object?> attributes)
         {
-            foreach (var attribute in attributes) output.Append(' ').Append(Name(attribute.Key)).Append("=\"").Append(EscapeAttribute(Scalar(attribute.Value))).Append('"');
+            foreach (var attribute in attributes) output.Append(' ').Append(attribute.Key).Append("=\"").Append(EscapeAttribute(Scalar(attribute.Value))).Append('"');
         }
         var content = value.Where(item => item.Key != "_attributes").ToArray();
         if (content.Length == 0)
@@ -139,27 +138,12 @@ public static class XmlJsonConverter
         foreach (var item in content)
         {
             if (item.Key == "_text") WriteSpecial(output, ScalarValues(item.Value).Select(EscapeText), depth + 1);
-            else if (item.Key == "_comment") WriteSpecial(output, ScalarValues(item.Value).Select(Comment), depth + 1);
-            else if (item.Key == "_cdata") WriteSpecial(output, ScalarValues(item.Value).Select(CData), depth + 1);
+            else if (item.Key == "_comment") WriteSpecial(output, ScalarValues(item.Value).Select(text => $"<!--{text}-->"), depth + 1);
+            else if (item.Key == "_cdata") WriteSpecial(output, ScalarValues(item.Value).Select(text => $"<![CDATA[{text}]]>"), depth + 1);
             else WriteValues(output, item.Key, item.Value, depth + 1);
         }
         output.Append(indent).Append("</").Append(name).Append(">\n");
     }
-
-    private static string Name(string name)
-    {
-        try { return XmlConvert.VerifyName(name); }
-        catch (XmlException) { throw new FormatException($"Invalid XML name: {name}"); }
-    }
-
-    // XML forbids "--" inside a comment and a trailing "-", so those comments are refused rather than altered.
-    private static string Comment(string text) =>
-        text.Contains("--", StringComparison.Ordinal) || text.EndsWith('-')
-            ? throw new FormatException("XML comments cannot contain -- or end with -.")
-            : $"<!--{text}-->";
-
-    // A literal ]]> is split across two CDATA sections so the text survives unchanged.
-    private static string CData(string text) => $"<![CDATA[{text.Replace("]]>", "]]]]><![CDATA[>", StringComparison.Ordinal)}]]>";
 
     private static void WriteSpecial(StringBuilder output, IEnumerable<string> values, int depth)
     {

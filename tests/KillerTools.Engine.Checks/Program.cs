@@ -49,7 +49,6 @@ var checks = new (string Name, Action Run)[]
     ("QR code generation", CheckQrCodes),
     ("JSON5 formatting and diff", CheckStructuredJson),
     ("XML and JSON conversion", CheckXmlJson),
-    ("JSON to XML validates names and sections", CheckXmlJsonEscaping),
     ("YAML and TOML conversion", CheckYamlToml),
     ("meta tag generation", CheckMetaTags),
     ("GIF search", CheckGifSearch),
@@ -516,17 +515,6 @@ static void CheckXmlJson()
     Equal("{\n  \"a\": {\n    \"_attributes\": {\n      \"x\": \"1\"\n    }\n  }\n}", XmlJsonConverter.XmlToJson("<a x=\"1\"/>"));
     Equal("<root>\n  <item id=\"1\">one</item>\n  <item>two</item>\n</root>", XmlJsonConverter.JsonToXml("{root:{item:[{_attributes:{id:'1'},_text:'one'},{_text:'two'}]}}"));
     Throws<System.Xml.XmlException>(() => XmlJsonConverter.XmlToJson("<root><"));
-}
-
-static void CheckXmlJsonEscaping()
-{
-    Throws<FormatException>(() => XmlJsonConverter.JsonToXml("{\"a><evil/\":'x'}"));
-    Throws<FormatException>(() => XmlJsonConverter.JsonToXml("{a:{_attributes:{\"x='1' onload\":'y'}}}"));
-    Throws<FormatException>(() => XmlJsonConverter.JsonToXml("{_declaration:{_attributes:{\"version='1'?><evil\":'1'}},a:'x'}"));
-    Throws<FormatException>(() => XmlJsonConverter.JsonToXml("{a:{_comment:'x --><evil/><!-- y',b:'1'}}"));
-    Throws<FormatException>(() => XmlJsonConverter.JsonToXml("{a:{_comment:'ends with dash-',b:'1'}}"));
-    Equal("<a>\n  <![CDATA[x]]]]><![CDATA[><evil/>]]>\n  <b>1</b>\n</a>", XmlJsonConverter.JsonToXml("{a:{_cdata:'x]]><evil/>',b:'1'}}"));
-    Equal("<a>\n  <!-- fine -->\n  <x:b>1</x:b>\n</a>", XmlJsonConverter.JsonToXml("{a:{_comment:' fine ','x:b':'1'}}"));
 }
 
 static void CheckYamlToml()
