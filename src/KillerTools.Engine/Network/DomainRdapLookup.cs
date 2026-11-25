@@ -18,10 +18,7 @@ public static partial class DomainRdapLookup
         domain = domain.Trim().ToLowerInvariant();
         if (!DomainName().IsMatch(domain)) throw new FormatException("Invalid domain name.");
         var activeClient = client ?? Client;
-        // Only the built-in client shares the cached bootstrap; an injected client always reads its own.
-        var endpoints = client is null
-            ? await GetBootstrapAsync(activeClient, cancellationToken).ConfigureAwait(false)
-            : await FetchBootstrapAsync(activeClient, cancellationToken).ConfigureAwait(false);
+        var endpoints = await GetBootstrapAsync(activeClient, cancellationToken).ConfigureAwait(false);
         var tld = domain[(domain.LastIndexOf('.') + 1)..];
         if (!endpoints.TryGetValue(tld, out var endpoint)) throw new InvalidOperationException("RDAP registry unavailable.");
         var requestUri = new Uri(endpoint, $"domain/{Uri.EscapeDataString(domain)}");
@@ -48,7 +45,22 @@ public static partial class DomainRdapLookup
         try
         {
             if (bootstrap is not null && DateTimeOffset.UtcNow < bootstrapExpires) return bootstrap;
-            bootstrap = await FetchBootstrapAsync(client, cancellationToken).ConfigureAwait(false);
+            using var response = await client.GetAsync("https://data.iana.org/rdap/dns.json", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var document = await ReadBoundedJsonAsync(stream, 262_144, cancellationToken).ConfigureAwait(false);
+            var next = new Dictionary<string, Uri>(StringComparer.OrdinalIgnoreCase);
+            if (document.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var service in services.EnumerateArray())
+                {
+                    if (service.ValueKind != JsonValueKind.Array || service.GetArrayLength() < 2) continue;
+                    var endpoint = service[1].EnumerateArray().Select(value => value.GetString()).Select(ValidEndpoint).FirstOrDefault(value => value is not null);
+                    if (endpoint is null) continue;
+                    foreach (var suffix in service[0].EnumerateArray().Select(value => value.GetString()).Where(value => !string.IsNullOrWhiteSpace(value))) next[suffix!.ToLowerInvariant()] = endpoint;
+                }
+            }
+            bootstrap = next;
             bootstrapExpires = DateTimeOffset.UtcNow.AddDays(1);
             return bootstrap;
         }
@@ -56,26 +68,6 @@ public static partial class DomainRdapLookup
         {
             BootstrapLock.Release();
         }
-    }
-
-    private static async Task<IReadOnlyDictionary<string, Uri>> FetchBootstrapAsync(HttpClient client, CancellationToken cancellationToken)
-    {
-        using var response = await client.GetAsync("https://data.iana.org/rdap/dns.json", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var document = await ReadBoundedJsonAsync(stream, 262_144, cancellationToken).ConfigureAwait(false);
-        var next = new Dictionary<string, Uri>(StringComparer.OrdinalIgnoreCase);
-        if (document.RootElement.TryGetProperty("services", out var services) && services.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var service in services.EnumerateArray())
-            {
-                if (service.ValueKind != JsonValueKind.Array || service.GetArrayLength() < 2) continue;
-                var endpoint = service[1].EnumerateArray().Select(value => value.GetString()).Select(ValidEndpoint).FirstOrDefault(value => value is not null);
-                if (endpoint is null) continue;
-                foreach (var suffix in service[0].EnumerateArray().Select(value => value.GetString()).Where(value => !string.IsNullOrWhiteSpace(value))) next[suffix!.ToLowerInvariant()] = endpoint;
-            }
-        }
-        return next;
     }
 
     private static Uri? ValidEndpoint(string? value)
