@@ -9,11 +9,8 @@ public static class IdentifierGenerators
     private const string UlidAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private static readonly DateTimeOffset GregorianEpoch = new(1582, 10, 15, 0, 0, 0, TimeSpan.Zero);
 
-    public static IReadOnlyList<string> GenerateUlids(int count)
-    {
-        if (count is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(count));
-        return Enumerable.Range(0, count).Select(_ => GenerateUlid()).ToArray();
-    }
+    public static IReadOnlyList<string> GenerateUlids(int count) =>
+        Enumerable.Range(0, count).Select(_ => GenerateUlid()).ToArray();
 
     public static IReadOnlyList<string> GenerateUuids(string version, int count, string? name = null, string? namespaceValue = null)
     {
