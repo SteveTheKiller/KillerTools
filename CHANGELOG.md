@@ -9,10 +9,7 @@
 - PowerShell Builder doubles the Unicode single quotes PowerShell also accepts, so a parameter value can no longer break out of its quotes.
 - Markdown to HTML escapes raw HTML and keeps links and images only for http, https and mailto addresses.
 - Bound JSON, YAML and XML processing, reject entity expansion, and limit PDF signature inspection.
-- Math expressions are limited in length and nesting while parsing, and ULID, integer base, entity, email header, TOML, CSV and SVG inputs now have the same limits as KillerMCP.
-- JSON to CSV quotes fields per RFC 4180 and prefixes cells that look like formulas with an apostrophe. JSON to XML refuses invalid names and comments and keeps CDATA text intact.
-- bcrypt refuses input longer than 72 bytes instead of silently ignoring the rest, and HTML entity unescaping decodes only once.
-- Wi-Fi QR text accepts only known encryption and EAP values, the embedded SQL formatter must match its recorded SHA-256, packages restore from lock files, and injected HTTP clients no longer share the RDAP and CVE caches.
+- JSON to CSV quotes fields per RFC 4180 and prefixes cells that look like formulas with an apostrophe.
 - QR link checks flag more executable download types, such as .hta, .lnk and .appinstaller, and shorteners reached through a subdomain such as www.bit.ly.
 
 ### Fixed
@@ -31,8 +28,6 @@
 
 ### Added
 
-- Added a standard SHA3-512 hash option. The existing SHA3 option stays Keccak-512 to match CryptoJS.
-- Legacy CryptoJS decryption still works and can now report that the format is weak, so callers can suggest re-encrypting with AES-GCM.
 - Expanded firewall port coverage for common MSP platforms, including Fortinet, UniFi, and Calyptix.
 - Added Slovenian reference translations while preserving technical identifiers and command values.
 - Added Swedish and Korean reference translations, including the newer firewall port descriptions.
