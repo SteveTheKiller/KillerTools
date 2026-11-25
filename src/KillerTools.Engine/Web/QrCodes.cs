@@ -51,8 +51,16 @@ public static partial class QrCodes
         return svg;
     }
 
+    // These fields go into the WIFI: text unescaped, so only known values are accepted.
+    private static readonly HashSet<string> WifiEncryptions = new(StringComparer.Ordinal) { "nopass", "WPA", "WEP", "WPA2-EAP" };
+    private static readonly HashSet<string> EapMethods = new(StringComparer.Ordinal) { "MD5", "POTP", "GTC", "TLS", "IKEv2", "SIM", "AKA", "AKA'", "TTLS", "PWD", "LEAP", "PSK", "FAST", "TEAP", "EKE", "NOOB", "PEAP" };
+    private static readonly HashSet<string> EapPhase2Methods = new(StringComparer.Ordinal) { "None", "MSCHAPV2" };
+
     public static string BuildWifiText(WifiQrOptions options)
     {
+        if (!WifiEncryptions.Contains(options.Encryption)) throw new ArgumentException("Unknown Wi-Fi encryption.", nameof(options));
+        if (!string.IsNullOrEmpty(options.EapMethod) && !EapMethods.Contains(options.EapMethod)) throw new ArgumentException("Unknown EAP method.", nameof(options));
+        if (!string.IsNullOrEmpty(options.EapPhase2Method) && !EapPhase2Methods.Contains(options.EapPhase2Method)) throw new ArgumentException("Unknown EAP phase 2 method.", nameof(options));
         if (string.IsNullOrEmpty(options.Ssid)) return "";
         var hidden = options.IsHiddenSsid ? "H:true;" : "";
         if (options.Encryption == "nopass") return $"WIFI:S:{Escape(options.Ssid)};;{hidden}";
