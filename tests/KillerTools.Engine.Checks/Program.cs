@@ -489,6 +489,8 @@ static void CheckUrlAndCsv()
 {
     using var document = System.Text.Json.JsonDocument.Parse("[{\"a\":1,\"b\":\"hello, world\"},{\"a\":2,\"c\":null}]");
     Equal("a,b,c\n1,\"hello, world\",\n2,,null", JsonCsv.Convert(document.RootElement));
+    using var hostile = System.Text.Json.JsonDocument.Parse("[{\"=cmd\":\"=HYPERLINK(\\\"x\\\")\",\"a,b\":\"say \\\"hi\\\"\",\"n\":-5,\"t\":\"line1\\nline2\",\"p\":\"+1\",\"m\":\"-x\",\"at\":\"@SUM(A1)\",\"tab\":\"\\tx\"}]");
+    Equal("'=cmd,\"a,b\",n,t,p,m,at,tab\n\"'=HYPERLINK(\"\"x\"\")\",\"say \"\"hi\"\"\",-5,\"line1\nline2\",'+1,'-x,'@SUM(A1),'\tx", JsonCsv.Convert(hostile.RootElement));
     var url = UrlParser.Parse("https://user:pass@example.com:8443/a%20b?x=1&x=two+words#top");
     Equal("https:", url.Protocol);
     Equal("example.com", url.Hostname);

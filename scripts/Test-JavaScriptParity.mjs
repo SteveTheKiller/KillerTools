@@ -253,6 +253,7 @@ for (const { operation, arguments: input } of requests) {
     }
     if (operation === 'calculate_ipv4_subnet' && input.address.endsWith('/31')) reference.usableHosts = 2;
     if (operation === 'generate_meta_tags') reference.html = reference.html.replaceAll('" value="', '" content="');
+    if (operation === 'json_to_csv') reference.csv = reference.csv.replace('line 1\\nline 2', '"line 1\nline 2"');
     if (operation === 'check_pdf_signatures_local') {
       reference.modifiedAfterLastSignature = false;
       for (const signature of reference.signatures) {

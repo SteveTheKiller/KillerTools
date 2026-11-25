@@ -20,7 +20,7 @@ public static class JsonCsv
             }
         }
 
-        var lines = new List<string> { string.Join(',', headers) };
+        var lines = new List<string> { string.Join(',', headers.Select(header => Field(header, true))) };
         lines.AddRange(items.Select(item => string.Join(',', headers.Select(header =>
             item.TryGetProperty(header, out var value) ? Serialize(value) : string.Empty))));
         return string.Join('\n', lines);
@@ -39,10 +39,14 @@ public static class JsonCsv
             JsonValueKind.Object => "[object Object]",
             _ => string.Empty,
         };
-        text = text.Replace("\n", "\\n", StringComparison.Ordinal)
-            .Replace("\r", "\\r", StringComparison.Ordinal)
-            .Replace("\"", "\\\"", StringComparison.Ordinal);
-        return text.Contains(',', StringComparison.Ordinal) ? $"\"{text}\"" : text;
+        return Field(text, value.ValueKind != JsonValueKind.Number);
+    }
+
+    // RFC 4180 quoting, plus a leading ' on text a spreadsheet would otherwise run as a formula.
+    private static string Field(string text, bool guardFormula)
+    {
+        if (guardFormula && text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r') text = "'" + text;
+        return text.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? $"\"{text.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : text;
     }
 
     private static string JavaScriptString(JsonElement value) => value.ValueKind switch
