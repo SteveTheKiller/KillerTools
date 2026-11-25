@@ -9,6 +9,8 @@ First-party C# source is under MPL 2.0. Embedded third-party data, fonts, JavaSc
 
 https://github.com/sql-formatter-org/sql-formatter/tree/v15.9.0
 
+The embedded bundle (`Data/sql-formatter-15.9.0.br64`, decoded) has SHA-256 `f95ac5bd9d424732887c7750852e41be4a891608b74ff66f5c73ab03a35b58c0`. The engine refuses to run it if the hash differs.
+
 The MIT License (MIT)
 
 Copyright (c) 2016-2020 ZeroTurnaround LLC

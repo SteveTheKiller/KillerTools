@@ -25,14 +25,19 @@ public static class SqlFormatter
 
     private sealed class FormatterRuntime
     {
+        private const string BundleSha256 = "f95ac5bd9d424732887c7750852e41be4a891608b74ff66f5c73ab03a35b58c0";
         private readonly JavaScriptEngine _engine;
         private readonly object _sync = new();
 
         public FormatterRuntime()
         {
             using var stream = EmbeddedCatalog.OpenBrotliBase64("KillerTools.Engine.Data.sql-formatter-15.9.0.br64");
-            using var reader = new StreamReader(stream);
-            var source = reader.ReadToEnd();
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            // The bundle runs as script, so it must match the hash recorded in THIRD-PARTY-NOTICES.md.
+            if (!Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(buffer.ToArray())).Equals(BundleSha256, StringComparison.Ordinal))
+                throw new InvalidDataException("The embedded SQL formatter bundle does not match its recorded hash.");
+            var source = System.Text.Encoding.UTF8.GetString(buffer.ToArray());
             _engine = new JavaScriptEngine(options => options.TimeoutInterval(TimeSpan.FromSeconds(3)).LimitMemory(64_000_000));
             _engine.Execute(source);
         }

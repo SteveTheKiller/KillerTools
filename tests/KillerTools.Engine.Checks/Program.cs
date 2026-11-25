@@ -30,6 +30,7 @@ var checks = new (string Name, Action Run)[]
     ("FIGlet text", CheckAsciiArt),
     ("emoji search", CheckEmojiSearch),
     ("SQL formatting", CheckSqlFormatting),
+    ("SQL formatter bundle hash is recorded", CheckSqlFormatterBundleHash),
     ("PDF signature inspection", CheckPdfSignatures),
     ("case conversions", CheckCaseConversions),
     ("Lorem Ipsum generation", CheckLoremIpsum),
@@ -790,6 +791,15 @@ static void CheckLibraryInputBounds()
     Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(10, 10, 513, "#cccccc", "#333333", true, ""));
     Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(10, 10, 26, "#cccccc", "#333333", true, new string('a', 257)));
     Equal(true, SvgPlaceholder.Build(4096, 4096, 512, "#cccccc", "#333333", true, new string('a', 256)).StartsWith("<svg", StringComparison.Ordinal));
+}
+
+static void CheckSqlFormatterBundleHash()
+{
+    var root = new DirectoryInfo(AppContext.BaseDirectory);
+    while (root is not null && !File.Exists(Path.Combine(root.FullName, "KillerTools.slnx"))) root = root.Parent;
+    var notices = File.ReadAllText(Path.Combine(root!.FullName, "THIRD-PARTY-NOTICES.md"));
+    Equal(true, notices.Contains("f95ac5bd9d424732887c7750852e41be4a891608b74ff66f5c73ab03a35b58c0", StringComparison.Ordinal));
+    Equal("SELECT\n  1", SqlFormatter.Format("select 1"));
 }
 
 static void CheckBcryptLength()
