@@ -77,6 +77,7 @@ var checks = new (string Name, Action Run)[]
     ("password generation", CheckPasswordGeneration),
     ("BIP39", CheckBip39),
     ("bounded math", CheckBoundedMath),
+    ("bounded math limits parse depth", CheckBoundedMathParseDepth),
     ("film reciprocity", CheckFilmReciprocity),
     ("film development", CheckFilmDevelopment),
 };
@@ -762,6 +763,16 @@ static void CheckBoundedMath()
     Equal(1024d, BoundedMath.Evaluate("2^10"));
     Throws<FormatException>(() => BoundedMath.Evaluate("2^13"));
     Throws<FormatException>(() => BoundedMath.Evaluate("unknown(1)"));
+}
+
+static void CheckBoundedMathParseDepth()
+{
+    Throws<FormatException>(() => BoundedMath.Evaluate(new string('-', 200_000) + "1"));
+    Throws<FormatException>(() => BoundedMath.Evaluate(new string('(', 200_000) + "1"));
+    Throws<FormatException>(() => BoundedMath.Evaluate(new string('-', 40) + "1"));
+    Throws<FormatException>(() => BoundedMath.Evaluate(string.Concat(Enumerable.Repeat("abs(", 40)) + "1" + new string(')', 40)));
+    Throws<FormatException>(() => BoundedMath.Evaluate("1" + string.Concat(Enumerable.Repeat(" + 0", 70))));
+    Equal(-1d, BoundedMath.Evaluate(new string('-', 15) + "1"));
 }
 
 static void CheckFilmReciprocity()
