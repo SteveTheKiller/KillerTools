@@ -74,6 +74,7 @@ var checks = new (string Name, Action Run)[]
     ("private text hashes", CheckTextHashes),
     ("CryptoJS text encryption", CheckCryptoJsText),
     ("bcrypt", CheckBcrypt),
+    ("bcrypt refuses input over 72 bytes", CheckBcryptLength),
     ("password strength", CheckPasswordStrength),
     ("password generation", CheckPasswordGeneration),
     ("BIP39", CheckBip39),
@@ -722,6 +723,16 @@ static void CheckBcrypt()
     Throws<FormatException>(() => PasswordBcrypt.Verify("private", bcryptJsHash.Replace("$04$", "$15$")));
     var hash = PasswordBcrypt.Hash("private", 4);
     Equal(true, PasswordBcrypt.Verify("private", hash));
+}
+
+static void CheckBcryptLength()
+{
+    var limit = PasswordBcrypt.Hash(new string('a', 72), 4);
+    Equal(true, PasswordBcrypt.Verify(new string('a', 72), limit));
+    Equal(true, PasswordBcrypt.Verify(new string('é', 36), PasswordBcrypt.Hash(new string('é', 36), 4)));
+    Throws<ArgumentException>(() => PasswordBcrypt.Hash(new string('a', 73), 4));
+    Throws<ArgumentException>(() => PasswordBcrypt.Hash(new string('é', 37), 4));
+    Throws<ArgumentException>(() => PasswordBcrypt.Verify(new string('a', 72) + "different", limit));
 }
 
 static void CheckPasswordStrength()
