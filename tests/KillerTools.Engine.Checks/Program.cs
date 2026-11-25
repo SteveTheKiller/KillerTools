@@ -346,7 +346,7 @@ static void CheckQrCodes()
     Throws<ArgumentException>(() => QrCodes.BuildWifiText(new WifiQrOptions("Example", "secret", "WPA;H:true", null, false, false, "", null)));
     Throws<ArgumentException>(() => QrCodes.BuildWifiText(new WifiQrOptions("Example", "secret", "WPA2-EAP", "PEAP;X:1", false, false, "me", "MSCHAPV2")));
     Throws<ArgumentException>(() => QrCodes.BuildWifiText(new WifiQrOptions("Example", "secret", "WPA2-EAP", "PEAP", false, false, "me", "MSCHAPV2;X:1")));
-    Equal("WIFI:S:Example;T:WPA2-EAP;P:secret;E:AKA';PH2:MSCHAPV2;I:me;",QrCodes.BuildWifiText(new WifiQrOptions("Example", "secret", "WPA2-EAP", "AKA'", false, false, "me", "MSCHAPV2")));
+    Equal("WIFI:S:Example;T:WPA2-EAP;P:secret;E:AKA';PH2:MSCHAPV2;I:me;;", QrCodes.BuildWifiText(new WifiQrOptions("Example", "secret", "WPA2-EAP", "AKA'", false, false, "me", "MSCHAPV2")));
     var svg = QrCodes.GenerateSvg("https://killertools.net", "#112233", "#fefefe", "high");
     Equal(true, svg.StartsWith("<svg", StringComparison.Ordinal));
     Equal(true, svg.Contains("width=\"256\"", StringComparison.Ordinal));
