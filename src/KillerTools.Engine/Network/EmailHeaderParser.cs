@@ -12,6 +12,8 @@ public static partial class EmailHeaderParser
 {
     public static ParsedEmailHeaders Parse(string rawHeaders)
     {
+        ArgumentNullException.ThrowIfNull(rawHeaders);
+        if (rawHeaders.Length > 16_384) throw new ArgumentOutOfRangeException(nameof(rawHeaders));
         var unfolded = FoldedLine().Replace(rawHeaders.Trim(), " ");
         var lines = unfolded.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Where(line => line.Contains(':')).ToArray();
         var from = Get(lines, "From");

@@ -76,7 +76,11 @@ public static class StructuredTextConverter
         }
         return Normalize(YamlDeserializer.Deserialize<object>(text));
     }
-    private static object ParseToml(string text) => Normalize(TomlSerializer.Deserialize<TomlTable>(text))!;
+    private static object ParseToml(string text)
+    {
+        if (text.Length > 4096) throw new FormatException("TOML input exceeds 4,096 characters.");
+        return Normalize(TomlSerializer.Deserialize<TomlTable>(text))!;
+    }
     private static string ToJson(object? value) => JsonSerializer.Serialize(value, JsonOptions).Replace("\r\n", "\n", StringComparison.Ordinal);
     private static string ToYaml(object? value) => YamlSerializer.Serialize(value).Replace("\r\n", "\n", StringComparison.Ordinal);
     private static string ToToml(object? value) => TomlSerializer.Serialize(ToTomlValue(value)).Trim();

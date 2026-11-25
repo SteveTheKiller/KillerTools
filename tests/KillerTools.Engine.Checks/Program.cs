@@ -75,6 +75,7 @@ var checks = new (string Name, Action Run)[]
     ("CryptoJS text encryption", CheckCryptoJsText),
     ("bcrypt", CheckBcrypt),
     ("bcrypt refuses input over 72 bytes", CheckBcryptLength),
+    ("library entry points bound their input", CheckLibraryInputBounds),
     ("password strength", CheckPasswordStrength),
     ("password generation", CheckPasswordGeneration),
     ("BIP39", CheckBip39),
@@ -723,6 +724,31 @@ static void CheckBcrypt()
     Throws<FormatException>(() => PasswordBcrypt.Verify("private", bcryptJsHash.Replace("$04$", "$15$")));
     var hash = PasswordBcrypt.Hash("private", 4);
     Equal(true, PasswordBcrypt.Verify("private", hash));
+}
+
+static void CheckLibraryInputBounds()
+{
+    Equal(100, IdentifierGenerators.GenerateUlids(100).Count);
+    Throws<ArgumentOutOfRangeException>(() => IdentifierGenerators.GenerateUlids(0));
+    Throws<ArgumentOutOfRangeException>(() => IdentifierGenerators.GenerateUlids(101));
+    Equal(1234, IntegerBases.Convert(new string('1', 4096), 2, 10).Length);
+    Throws<ArgumentOutOfRangeException>(() => IntegerBases.Convert(new string('1', 4097), 2, 10));
+    var encoded = UnicodeEntities.Encode(new string('￿', 4096));
+    Equal(new string('￿', 4096), UnicodeEntities.Decode(encoded));
+    Throws<ArgumentOutOfRangeException>(() => UnicodeEntities.Encode(new string('a', 4097)));
+    Throws<ArgumentOutOfRangeException>(() => UnicodeEntities.Decode(encoded + "a"));
+    EmailHeaderParser.Parse("Subject: x\n" + new string('a', 16_384 - 11));
+    Throws<ArgumentOutOfRangeException>(() => EmailHeaderParser.Parse("Subject: x\n" + new string('a', 16_384 - 10)));
+    Throws<FormatException>(() => StructuredTextConverter.TomlToJson("a = 1\n" + new string('#', 4091)));
+    Throws<FormatException>(() => StructuredTextConverter.TomlToYaml("a = 1\n" + new string('#', 4091)));
+    Equal("{\n  \"a\": 1\n}", StructuredTextConverter.TomlToJson("a = 1\n" + new string('#', 4090)));
+    using var rows = System.Text.Json.JsonDocument.Parse("[" + string.Join(',', Enumerable.Repeat("{\"a\":1}", 101)) + "]");
+    Throws<ArgumentOutOfRangeException>(() => JsonCsv.Convert(rows.RootElement));
+    Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(4097, 10, 26, "#cccccc", "#333333", true, ""));
+    Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(10, 0, 26, "#cccccc", "#333333", true, ""));
+    Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(10, 10, 513, "#cccccc", "#333333", true, ""));
+    Throws<ArgumentOutOfRangeException>(() => SvgPlaceholder.Build(10, 10, 26, "#cccccc", "#333333", true, new string('a', 257)));
+    Equal(true, SvgPlaceholder.Build(4096, 4096, 512, "#cccccc", "#333333", true, new string('a', 256)).StartsWith("<svg", StringComparison.Ordinal));
 }
 
 static void CheckBcryptLength()

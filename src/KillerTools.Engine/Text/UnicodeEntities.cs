@@ -9,6 +9,7 @@ public static partial class UnicodeEntities
     public static string Encode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        if (text.Length > 4096) throw new ArgumentOutOfRangeException(nameof(text));
 
         var output = new StringBuilder(text.Length * 7);
         foreach (var value in text)
@@ -24,6 +25,8 @@ public static partial class UnicodeEntities
     public static string Decode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // Large enough to decode the longest Encode output: 4,096 characters at "&#65535;" each.
+        if (text.Length > 32_768) throw new ArgumentOutOfRangeException(nameof(text));
         return DecimalEntity().Replace(text, static match =>
         {
             var value = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);

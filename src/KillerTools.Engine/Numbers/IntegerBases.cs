@@ -10,6 +10,7 @@ public static class IntegerBases
     public static string Convert(string value, int fromBase, int toBase)
     {
         ArgumentNullException.ThrowIfNull(value);
+        if (value.Length > 4096) throw new ArgumentOutOfRangeException(nameof(value));
         if (fromBase is < 2 or > 64 || toBase is < 2 or > 64) throw new ArgumentOutOfRangeException(nameof(fromBase));
 
         var number = BigInteger.Zero;

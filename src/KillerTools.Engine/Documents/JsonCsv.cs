@@ -8,6 +8,7 @@ public static class JsonCsv
     public static string Convert(JsonElement rows)
     {
         var items = rows.EnumerateArray().ToArray();
+        if (items.Length > 100) throw new ArgumentOutOfRangeException(nameof(rows), "At most 100 rows are supported.");
         var headers = new List<string>();
         foreach (var item in items)
         {
