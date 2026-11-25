@@ -77,7 +77,17 @@ public static class PowerShellBuilder
         return $"-{name} {string.Join(',', items.Select(Quote))}";
     }
 
-    private static string Quote(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+    // PowerShell treats U+2018 through U+201B as single quotes too, so each one is doubled like ASCII '.
+    private static string Quote(string value)
+    {
+        var builder = new System.Text.StringBuilder(value.Length + 2).Append('\'');
+        foreach (var character in value)
+        {
+            builder.Append(character);
+            if (character is '\'' or '‘' or '’' or '‚' or '‛') builder.Append(character);
+        }
+        return builder.Append('\'').ToString();
+    }
     private static string SearchText(JsonElement item) => $"{item.GetProperty("cmdlet").GetString()} {item.GetProperty("description").GetString()} {item.GetProperty("module").GetString()}";
     private static JsonElement Find(string cmdlet) => Cmdlets.FirstOrDefault(item => item.GetProperty("cmdlet").GetString()!.Equals(cmdlet, StringComparison.OrdinalIgnoreCase)).ValueKind == JsonValueKind.Undefined
         ? throw new KeyNotFoundException("Unknown cmdlet")

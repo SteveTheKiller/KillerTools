@@ -62,6 +62,7 @@ var checks = new (string Name, Action Run)[]
     ("reference translations", CheckReferenceTranslations),
     ("Killer module and script catalogs", CheckKillerCatalogs),
     ("PowerShell Builder catalog", CheckPowerShellBuilder),
+    ("PowerShell Builder doubles every single quote", CheckPowerShellBuilderQuotes),
     ("portable utilities", CheckPortableUtilities),
     ("bounded Base64 files", CheckBase64Files),
     ("one-time passwords", CheckOtp),
@@ -414,6 +415,17 @@ static void CheckPowerShellBuilder()
     Equal("Get-ADUser -Identity 'O''Brien' -Properties 'DisplayName','mail'", command.Command);
     Equal(false, command.RequiresAdmin);
     Throws<KeyNotFoundException>(() => PowerShellBuilder.Get("Not-A-Cmdlet"));
+}
+
+static void CheckPowerShellBuilderQuotes()
+{
+    foreach (var quote in new[] { "'", "‘", "’", "‚", "‛" })
+    {
+        var value = $"x{quote}; Write-Output INJECTED; {quote}";
+        var parameters = System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["Identity"] = value, ["Properties"] = $"a{quote}b" });
+        var command = PowerShellBuilder.Build("Get-ADUser", parameters);
+        Equal($"Get-ADUser -Identity 'x{quote}{quote}; Write-Output INJECTED; {quote}{quote}' -Properties 'a{quote}{quote}b'", command.Command);
+    }
 }
 
 static void CheckMicrosoftReferenceLookups()
