@@ -36,6 +36,7 @@ var checks = new (string Name, Action Run)[]
     ("date time conversions", CheckDateTimeConversions),
     ("HTML entities and text diff", CheckHtmlAndDiff),
     ("Markdown conversion", CheckMarkdown),
+    ("Markdown escapes HTML and unsafe links", CheckMarkdownSafety),
     ("IP network calculations", CheckNetworkCalculations),
     ("DNS lookup", CheckDnsLookup),
     ("RDAP lookup", CheckRdapLookup),
@@ -808,6 +809,18 @@ static void CheckMarkdown()
 {
     Equal("<h1>Hello</h1>\n<ul>\n<li>one</li>\n<li>two with <strong>bold</strong></li>\n</ul>\n", MarkdownHtml.Convert("# Hello\n\n- one\n- two with **bold**"));
     Equal("<p><a href=\"https://example.com\">link</a></p>\n<blockquote>\n<p>quoted <code>code</code></p>\n</blockquote>\n", MarkdownHtml.Convert("[link](https://example.com)\n\n> quoted `code`"));
+}
+
+static void CheckMarkdownSafety()
+{
+    Equal("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n", MarkdownHtml.Convert("<script>alert(1)</script>"));
+    Equal("<p>a &lt;img src=x onerror=alert(1)&gt; b</p>\n", MarkdownHtml.Convert("a <img src=x onerror=alert(1)> b"));
+    Equal("<p>click</p>\n", MarkdownHtml.Convert("[click](javascript:alert(1))"));
+    Equal("<p>click</p>\n", MarkdownHtml.Convert("[click](JavaScript:alert(1))"));
+    Equal("<p>x</p>\n", MarkdownHtml.Convert("![x](data:image/svg+xml,abc)"));
+    Equal("<p>javascript:alert(1)</p>\n", MarkdownHtml.Convert("<javascript:alert(1)>"));
+    Equal("<p><a href=\"mailto:a@example.com\">mail</a> <a href=\"http://example.com\">web</a></p>\n", MarkdownHtml.Convert("[mail](mailto:a@example.com) [web](http://example.com)"));
+    Equal("<p><img src=\"https://example.com/a.png\" alt=\"pic\" /></p>\n", MarkdownHtml.Convert("![pic](https://example.com/a.png)"));
 }
 
 static void CheckGifSearch()
