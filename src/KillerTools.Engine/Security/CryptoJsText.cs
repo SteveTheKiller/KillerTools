@@ -4,19 +4,8 @@ using System.Text;
 
 namespace KillerTools.Engine.Security;
 
-public sealed record DecryptedText(string Text, bool WeakFormat, string? Warning);
-
 public static class CryptoJsText
 {
-    private const string WeakWarning = "This uses a legacy CryptoJS format: an MD5 key with one iteration and no integrity check. Re-encrypt it with AES-GCM.";
-
-    // Legacy formats still decrypt, but the result says they are weak so callers can tell the user.
-    public static DecryptedText DecryptWithFormat(string value, string secret, string algorithm)
-    {
-        var text = Decrypt(value, secret, algorithm);
-        return algorithm == "AES-GCM" ? new(text, false, null) : new(text, true, WeakWarning);
-    }
-
     private static readonly byte[] SaltedMarker = "Salted__"u8.ToArray();
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 

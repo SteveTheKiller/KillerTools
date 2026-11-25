@@ -74,7 +74,6 @@ var checks = new (string Name, Action Run)[]
     ("private text hashes", CheckTextHashes),
     ("FIPS SHA3-512 hash", CheckSha3512),
     ("CryptoJS text encryption", CheckCryptoJsText),
-    ("legacy CryptoJS decrypts are labeled weak", CheckCryptoJsWeakLabel),
     ("bcrypt", CheckBcrypt),
     ("bcrypt refuses input over 72 bytes", CheckBcryptLength),
     ("library entry points bound their input", CheckLibraryInputBounds),
@@ -722,19 +721,6 @@ static void CheckCryptoJsText()
     byte[] envelope = Convert.FromBase64String(encrypted[4..]);
     envelope[^1] ^= 1;
     Throws<System.Security.Cryptography.CryptographicException>(() => CryptoJsText.Decrypt("kt1:" + Convert.ToBase64String(envelope), "secret", "AES-GCM"));
-}
-
-static void CheckCryptoJsWeakLabel()
-{
-    var legacy = CryptoJsText.DecryptWithFormat("U2FsdGVkX18d4wIIuTkHw/1yGxTmuPls/WkrkG1+dpA=", "secret", "AES");
-    Equal("hello π", legacy.Text);
-    Equal(true, legacy.WeakFormat);
-    Equal("This uses a legacy CryptoJS format: an MD5 key with one iteration and no integrity check. Re-encrypt it with AES-GCM.", legacy.Warning);
-    Equal(true, CryptoJsText.DecryptWithFormat("U2FsdGVkX1/WxAb6+S0hDtDfUGbKgCY6", "secret", "RC4").WeakFormat);
-    var current = CryptoJsText.DecryptWithFormat(CryptoJsText.Encrypt("fresh", "secret", "AES-GCM"), "secret", "AES-GCM");
-    Equal("fresh", current.Text);
-    Equal(false, current.WeakFormat);
-    Equal<string?>(null, current.Warning);
 }
 
 static void CheckBcrypt()
