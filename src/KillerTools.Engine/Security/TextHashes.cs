@@ -19,9 +19,7 @@ public static class TextHashes
         "MD5" => HashFactory.Crypto.CreateMD5(),
         "RIPEMD160" => HashFactory.Crypto.CreateRIPEMD160(),
         "SHA1" => HashFactory.Crypto.CreateSHA1(),
-        // "SHA3" is Keccak-512, matching CryptoJS SHA3; "SHA3-512" is the FIPS 202 standard.
         "SHA3" => HashFactory.Crypto.CreateKeccak_512(),
-        "SHA3-512" => HashFactory.Crypto.CreateSHA3_512(),
         "SHA224" => HashFactory.Crypto.CreateSHA2_224(),
         "SHA256" => HashFactory.Crypto.CreateSHA2_256(),
         "SHA384" => HashFactory.Crypto.CreateSHA2_384(),

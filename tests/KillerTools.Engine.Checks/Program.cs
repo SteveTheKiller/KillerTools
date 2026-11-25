@@ -72,7 +72,6 @@ var checks = new (string Name, Action Run)[]
     ("JWT decoding", CheckJwt),
     ("RSA key generation", CheckRsa),
     ("private text hashes", CheckTextHashes),
-    ("FIPS SHA3-512 hash", CheckSha3512),
     ("CryptoJS text encryption", CheckCryptoJsText),
     ("bcrypt", CheckBcrypt),
     ("bcrypt refuses input over 72 bytes", CheckBcryptLength),
@@ -692,12 +691,6 @@ static void CheckTextHashes()
     Equal("18587dc2ea106b9a1563e32b3312421ca164c7f1f07bc922a9c83d77cea3a1e5d0c69910739025372dc14ac9642629379540c17e2a65b19d77aa511a9d00bb96", TextHashes.Hash("abc", "SHA3"));
     Equal("9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab", TextHashes.Hmac("abc", "key", "SHA256"));
     Equal("ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", TextHashes.Hash("abc", "SHA256", "Base64url"));
-}
-
-static void CheckSha3512()
-{
-    Equal("b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0", TextHashes.Hash("abc", "SHA3-512"));
-    Equal("a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26", TextHashes.Hash("", "SHA3-512"));
 }
 
 static void CheckCryptoJsText()
