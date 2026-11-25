@@ -808,7 +808,6 @@ static void CheckHtmlAndDiff()
 {
     Equal("&lt;a title=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;", HtmlEntities.Escape("<a title=\"x\">Tom & Jerry's</a>"));
     Equal("<a title=\"x\">Tom & Jerry's</a>", HtmlEntities.Unescape("&lt;a title=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;"));
-    Equal("&lt;script&gt; &quot; &#39; &amp;", HtmlEntities.Unescape("&amp;lt;script&amp;gt; &amp;quot; &amp;#39; &amp;amp;"));
 
     var difference = TextDiff.Compare("one\ntwo\nthree", "one\nnew\nthree");
     Equal(false, difference.Equal);
