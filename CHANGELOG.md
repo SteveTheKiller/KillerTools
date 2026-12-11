@@ -15,7 +15,7 @@
 ### Fixed
 
 - Report PDF changes after the last signature and distinguish whole-document coverage.
-- Updated System.Security.Cryptography.Pkcs to 10.0.13 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
+- Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
 - QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded.
 
@@ -25,6 +25,7 @@
 - Support standard BIP39 recovery phrase sizes and correct HTML metadata, ObjectId dates, and point-to-point subnet counts.
 
 - Updated the MAC vendor catalog to the current IEEE registry.
+- Updated libphonenumber-csharp to 9.0.45, Markdig to 1.4.2, QRCoder to 1.8.1, Tomlyn to 2.10.2 and YamlDotNet to 18.1.1.
 - Reference catalogs and translations are generated from the KillerTools website by `scripts/Sync-SiteCatalogs.mts`, and `Test-All.ps1` fails when they drift from it.
 
 ### Added
