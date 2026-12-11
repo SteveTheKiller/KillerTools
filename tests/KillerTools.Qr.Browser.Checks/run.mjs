@@ -13,5 +13,20 @@ assert.equal(found.length, 1);
 assert.equal(found[0].text, 'https://killershot.net/qr');
 assert.equal(found[0].link.disposition, 'Allowed');
 assert.equal(found[0].corners.length, 4);
+// Busy noise with no code must still stop at the two second budget; WebAssembly has no timer thread to cancel it.
+const width = 1200;
+const height = 900;
+const noise = new Uint8Array(width * height);
+let seed = 7;
+for (let y = 0; y < height; y++) {
+  for (let x = 0; x < width; x++) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    noise[y * width + x] = (((x >> 2) + (y >> 2)) & 1 ? 40 : 200) + (seed >>> 26);
+  }
+}
+const started = performance.now();
+exports.KillerTools.Qr.Browser.Reader.Read(Buffer.from(noise).toString('base64'), width, height);
+const elapsed = performance.now() - started;
+assert.ok(elapsed < 4000, `A busy image took ${Math.round(elapsed)} ms; the reader must stop near its two second budget.`);
 console.log('PASS browser interop and shared QR corpus.');
 process.exit(0);

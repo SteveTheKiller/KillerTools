@@ -17,7 +17,7 @@
 - Report PDF changes after the last signature and distinguish whole-document coverage.
 - Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
-- QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded.
+- QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded. The browser build checks the clock itself, because its timer cannot fire while the reader is busy.
 
 ### Changed
 

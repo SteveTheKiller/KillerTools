@@ -8,8 +8,8 @@ const coverage = JSON.parse(await readFile(resolve(site, 'mcp/coverage.json'), '
 const native = JSON.parse(await readFile(resolve(root, 'migration/native-operations.json'), 'utf8'));
 const websiteOperations = Object.values(coverage).flat();
 
-assert.equal(Object.keys(coverage).length, 81, 'Website tool count changed');
-assert.equal(new Set(websiteOperations).size, 93, 'Website MCP operation count changed');
+assert.equal(Object.keys(coverage).length, 82, 'Website tool count changed');
+assert.equal(new Set(websiteOperations).size, 94, 'Website MCP operation count changed');
 for (const [operation, status] of Object.entries(native)) {
   assert.ok(websiteOperations.includes(operation), `Unknown native operation: ${operation}`);
   assert.equal(status, 'verified', `Native operation is not verified: ${operation}`);
