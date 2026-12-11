@@ -25,6 +25,7 @@
 - Support standard BIP39 recovery phrase sizes and correct HTML metadata, ObjectId dates, and point-to-point subnet counts.
 
 - Updated the MAC vendor catalog to the current IEEE registry.
+- Reference catalogs and translations are generated from the KillerTools website by `scripts/Sync-SiteCatalogs.mts`, and `Test-All.ps1` fails when they drift from it.
 
 ### Added
 
@@ -33,6 +34,8 @@
 - Added Swedish and Korean reference translations, including the newer firewall port descriptions.
 - Completed the PowerShell builder, JWT parser, calculator, Group Policy, and firewall port reference translations in every other language.
 - Added PHP2Shell, wp2shell, BlockStrap, Comment2Shell, Java4Shell, HTTP2Shell, NemesIIS, IIS2Bleed, Ruby2Shell, NGINX2Root, and NFS2ROOT to the CVE street names and named exploit chains.
+- Added Arabic, Hebrew, Persian, Urdu, Hindi, and Indonesian reference translations.
+- Expanded the Windows error, Windows event, port, Exchange NDR, HTTP status, and Microsoft 365 license catalogs with Windows Update, Intune enrollment, Schannel, Netlogon, High Volume Email, AWS load balancer, and unbundled Teams entries.
 
 ## 0.2.0 - 2026-09-27
 

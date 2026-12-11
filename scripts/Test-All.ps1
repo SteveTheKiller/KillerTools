@@ -35,6 +35,9 @@ try {
         Pop-Location
     }
 
+    & $tsx scripts\Sync-SiteCatalogs.mts $site --check
+    if ($LASTEXITCODE -ne 0) { throw 'Engine catalogs differ from the KillerTools website.' }
+
     & $tsx scripts\Test-JavaScriptParity.mjs $site
     if ($LASTEXITCODE -ne 0) { throw 'JavaScript parity checks failed.' }
 

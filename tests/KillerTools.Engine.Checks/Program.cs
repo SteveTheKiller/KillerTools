@@ -360,7 +360,7 @@ static void CheckGroupPolicyLookup()
 
 static void CheckReferenceTranslations()
 {
-    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl", "sv", "ko"];
+    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl", "sv", "ko", "ar", "he", "fa", "ur", "hi", "id"];
     Equal(true, expectedLocales.SequenceEqual(ReferenceTranslations.SupportedLocales));
     foreach (var locale in expectedLocales)
     {
@@ -375,24 +375,26 @@ static void CheckReferenceTranslations()
     Equal("Ni najdeno", ReferenceTranslations.Translate("http-status-codes", "sl", "Not Found"));
     Equal("Najmanjša dolžina gesla", ReferenceTranslations.Translate("group-policy-reference", "SL", "Minimum Password Length"));
     Equal("Pridobi enega ali več uporabniških objektov Active Directory.", ReferenceTranslations.Translate("powershell-builder", "sl", "Gets one or more Active Directory user objects."));
-    Equal("EmailAddress", ReferenceTranslations.Translate("powershell-builder", "sl", "EmailAddress"));
-    Equal("CurrentUser", ReferenceTranslations.Translate("powershell-builder", "sl", "CurrentUser"));
+    Equal("E-poštni naslov (EmailAddress)", ReferenceTranslations.Translate("powershell-builder", "sl", "EmailAddress"));
+    Equal("Trenutni uporabnik (CurrentUser)", ReferenceTranslations.Translate("powershell-builder", "sl", "CurrentUser"));
     Equal("Opozorilo", ReferenceTranslations.Translate("group-policy-reference", "sl", "Warning"));
     Equal("Security", ReferenceTranslations.Translate("windows-event-lookup", "sl", "Security"));
     Equal("Hittades inte", ReferenceTranslations.Translate("http-status-codes", "sv", "Not Found"));
-    Equal("Hämtar ett eller flera Active Directory-användarobjekt.", ReferenceTranslations.Translate("powershell-builder", "sv", "Gets one or more Active Directory user objects."));
+    Equal("Hämtar ett eller flera användarobjekt i Active Directory.", ReferenceTranslations.Translate("powershell-builder", "sv", "Gets one or more Active Directory user objects."));
     Equal("Varning", ReferenceTranslations.Translate("group-policy-reference", "sv", "Warning"));
+    Equal("غير موجود", ReferenceTranslations.Translate("http-status-codes", "ar", "Not Found"));
+    Equal("Panjang Kata Sandi Minimum", ReferenceTranslations.Translate("group-policy-reference", "id", "Minimum Password Length"));
     Equal("Brandväggar och säkerhetsenheter", ReferenceTranslations.Translate("port-protocol-reference", "sv", "Firewall & Security Appliances"));
-    Equal("EmailAddress", ReferenceTranslations.Translate("powershell-builder", "sv", "EmailAddress"));
+    Equal("E-postadress (EmailAddress)", ReferenceTranslations.Translate("powershell-builder", "sv", "EmailAddress"));
     Equal("찾을 수 없음", ReferenceTranslations.Translate("http-status-codes", "ko", "Not Found"));
     Equal("하나 이상의 Active Directory 사용자 개체를 가져옵니다.", ReferenceTranslations.Translate("powershell-builder", "ko", "Gets one or more Active Directory user objects."));
     Equal("경고", ReferenceTranslations.Translate("group-policy-reference", "ko", "Warning"));
     Equal("방화벽 및 보안 어플라이언스", ReferenceTranslations.Translate("port-protocol-reference", "ko", "Firewall & Security Appliances"));
     Equal("Security", ReferenceTranslations.Translate("windows-event-lookup", "ko", "Security"));
     Equal("Ruft ein oder mehrere Active Directory-Benutzerobjekte ab.", ReferenceTranslations.Translate("powershell-builder", "de", "Gets one or more Active Directory user objects."));
-    Equal("Firewalls und Sicherheitsgeräte", ReferenceTranslations.Translate("port-protocol-reference", "de", "Firewall & Security Appliances"));
-    Equal("1 つ以上の Active Directory ユーザーオブジェクトを取得します。", ReferenceTranslations.Translate("powershell-builder", "ja", "Gets one or more Active Directory user objects."));
-    Equal("ファイアウォールおよびセキュリティアプライアンス", ReferenceTranslations.Translate("port-protocol-reference", "ja", "Firewall & Security Appliances"));
+    Equal("Firewalls und Sicherheits-Appliances", ReferenceTranslations.Translate("port-protocol-reference", "de", "Firewall & Security Appliances"));
+    Equal("1つ以上のActive Directoryユーザーオブジェクトを取得します。", ReferenceTranslations.Translate("powershell-builder", "ja", "Gets one or more Active Directory user objects."));
+    Equal("ファイアウォールとセキュリティアプライアンス", ReferenceTranslations.Translate("port-protocol-reference", "ja", "Firewall & Security Appliances"));
 }
 
 static void CheckKillerCatalogs()
@@ -432,18 +434,21 @@ static void CheckPowerShellBuilderQuotes()
 static void CheckMicrosoftReferenceLookups()
 {
     var counts = MicrosoftReferenceLookups.Counts;
-    Equal(206, counts.Skus);
-    Equal(228, counts.Errors);
-    Equal(292, counts.Events);
-    Equal(113, counts.Ndrs);
+    Equal(261, counts.Skus);
+    Equal(270, counts.Errors);
+    Equal(330, counts.Events);
+    Equal(158, counts.Ndrs);
     Equal("ERROR_ACCESS_DENIED", MicrosoftReferenceLookups.SearchErrors("0x00000005", 1)[0].Name);
     Equal(4625, MicrosoftReferenceLookups.SearchEvents("failed logon", 1)[0].Id);
     Equal("5.7.23", MicrosoftReferenceLookups.SearchNdrs("SPF Validation Failed", 1)[0].Code);
+    Equal("CBS_E_SOURCE_MISSING", MicrosoftReferenceLookups.SearchErrors("0x800F081F", 1)[0].Name);
+    Equal(true, MicrosoftReferenceLookups.SearchEvents("Schannel", 20).Any(entry => entry.Id == 36887));
+    Equal(true, MicrosoftReferenceLookups.SearchNdrs("5.7.705", 5).Any(entry => entry.Code == "5.7.705"));
 }
 
 static void CheckPortProtocolLookup()
 {
-    Equal(450, PortProtocolLookup.Count);
+    Equal(480, PortProtocolLookup.Count);
     Equal(true, PortProtocolLookup.Search("Fortinet", 100).Any(entry => entry.Port.ValueKind == System.Text.Json.JsonValueKind.Number && entry.Port.GetInt32() == 541 && entry.Protocol == "TCP"));
     foreach (var (vendor, port) in new[] { ("Fortinet", 8013), ("SonicWall", 4433), ("UniFi", 8080), ("Palo Alto", 3978), ("Sophos", 4444), ("Check Point", 18190), ("Cisco", 8305), ("WatchGuard", 8080), ("MikroTik", 8291) })
         Equal(true, PortProtocolLookup.Search(vendor, 100).Any(entry => entry.Port.ValueKind == System.Text.Json.JsonValueKind.Number && entry.Port.GetInt32() == port));
@@ -455,7 +460,7 @@ static void CheckPortProtocolLookup()
 
 static void CheckHttpStatusLookup()
 {
-    Equal(86, HttpStatusLookup.Count);
+    Equal(91, HttpStatusLookup.Count);
     var result = HttpStatusLookup.Search("not found", 10);
     Equal(404, result[0].Code);
     Equal("Not Found", result[0].Name);
