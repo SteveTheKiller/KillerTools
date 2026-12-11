@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,6 +9,16 @@ import { pathToFileURL } from 'node:url';
 const site = resolve(process.argv[2] ?? '../../killer-tools-site');
 if (!existsSync(site)) {
   throw new Error(`KillerTools website repository not found: ${site}`);
+}
+
+// The CVE street names and exploit chains are copied from the site, so they must stay identical.
+for (const file of ['cve-aliases.json', 'cve-chains.json']) {
+  const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepStrictEqual(
+    readJson(resolve(import.meta.dirname, '../src/KillerTools.Engine/Data', file)),
+    readJson(resolve(site, 'src/tools/cve-lookup', file)),
+    `${file} differs from the KillerTools website copy`,
+  );
 }
 
 const statistics = await import(pathToFileURL(resolve(site, 'src/tools/text-statistics/text-statistics.service.ts')));
