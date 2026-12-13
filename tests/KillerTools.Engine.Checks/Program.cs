@@ -271,6 +271,8 @@ static void CheckPdfSignatures()
         Throws<InvalidDataException>(() => PdfSignatures.Inspect(path));
     }
     finally { File.Delete(path); }
+    // A PDF that is not there is missing, not too large.
+    Throws<FileNotFoundException>(() => PdfSignatures.Inspect(path));
 }
 
 static void CheckDateTimeConversions()

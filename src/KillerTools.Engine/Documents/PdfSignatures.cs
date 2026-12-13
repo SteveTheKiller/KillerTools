@@ -16,7 +16,8 @@ public static partial class PdfSignatures
     public static PdfSignatureResult Inspect(string path)
     {
         var info = new FileInfo(path);
-        if (!info.Exists || info.Length > MaximumFileSize) throw new InvalidDataException("PDF exceeds 8 MB limit");
+        if (!info.Exists) throw new FileNotFoundException("PDF not found", path);
+        if (info.Length > MaximumFileSize) throw new InvalidDataException("PDF exceeds 8 MB limit");
         var pdf = File.ReadAllBytes(path);
         if (pdf.Length > MaximumFileSize) throw new InvalidDataException("PDF exceeds 8 MB limit");
         return Inspect(pdf);
