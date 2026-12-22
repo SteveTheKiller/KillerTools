@@ -18,7 +18,7 @@
 - Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
 - Converting TOML to JSON or YAML writes dates and times as TOML has them, keeping the offset and fractional seconds, instead of a list of internal date fields.
 - SQL formatting refuses SQL that is nested too deeply instead of crashing, and long statements no longer run into its memory limit.
-- YAML output keeps Windows line endings inside text values and keys instead of turning them into plain ones.
+- YAML output keeps Windows and other less common line breaks inside text values and keys, and keys such as `a *b` read back correctly. YAML formatting takes indent sizes 2 to 9, because 1 and 10 always failed.
 - PDF signature inspection reports a missing file as not found instead of over the size limit.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
 - QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded. The browser build checks the clock itself, because its timer cannot fire while the reader is busy.

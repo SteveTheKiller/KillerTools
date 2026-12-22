@@ -53,6 +53,7 @@ var checks = new (string Name, Action Run)[]
     ("YAML and TOML conversion", CheckYamlToml),
     ("TOML dates and times", CheckTomlDates),
     ("YAML output keeps line endings", CheckYamlLineEndings),
+    ("YAML output keeps unusual text", CheckYamlUnusualText),
     ("meta tag generation", CheckMetaTags),
     ("GIF search", CheckGifSearch),
     ("cron descriptions", CheckCronDescriptions),
@@ -619,6 +620,35 @@ static void CheckYamlLineEndings()
     Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.JsonToYaml("{\"a\":\"x\\ny\\n\"}"));
     Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.TomlToYaml("a = \"x\\ny\\n\""));
     Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.FormatYaml("a: \"x\\ny\\n\""));
+}
+
+static void CheckYamlUnusualText()
+{
+    // Less common line breaks, and keys with an asterisk after a space, read back as they were written.
+    foreach (var text in new[] { "a\u0085b", "a\u0085", "\u0085\na", "ab\u2028z", "a\n\u2028b", "a\u2029b", "a *b", "Name *", "a\t*", "a *b*c" })
+    {
+        var quoted = System.Text.Json.JsonSerializer.Serialize(text);
+        var json = $"{{{quoted}:{quoted},\"list\":[{{{quoted}:{{{quoted}:1}}}}]}}";
+        foreach (var yaml in new[] { StructuredTextConverter.JsonToYaml(json), StructuredTextConverter.FormatYaml(json, 9, true) })
+        {
+            var read = System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.YamlToJson(yaml))!;
+            Equal(text, read[text]!.GetValue<string>());
+            Equal(true, read["list"]![0]![text]![text] is not null);
+        }
+    }
+
+    // These are escaped, because YAML readers disagree on whether they end a line.
+    Equal("a: \"x\\Ly\\Pz\\N\"\n", StructuredTextConverter.JsonToYaml("{\"a\":\"x\\u2028y\\u2029z\\u0085\"}"));
+    // Only a first key needs the quotes. Everything else keeps its plain form.
+    Equal("\"a *b\": x *y\nc *d: 1\n", StructuredTextConverter.JsonToYaml("{\"a *b\":\"x *y\",\"c *d\":1}"));
+
+    // Calls on different threads do not affect each other's quoting.
+    Parallel.For(0, 2000, index => Equal(
+        index % 2 == 0 ? "\"a *b\": x *y\nc *d: 1\n" : "- x *y\n- x *y\n",
+        StructuredTextConverter.JsonToYaml(index % 2 == 0 ? "{\"a *b\":\"x *y\",\"c *d\":1}" : "[\"x *y\",\"x *y\"]")));
+
+    foreach (var size in new[] { 1, 10 }) Throws<ArgumentOutOfRangeException>(() => StructuredTextConverter.FormatYaml("a: 1", size));
+    Equal("a:\n         b: 1\n", StructuredTextConverter.FormatYaml("a:\n  b: 1", 9));
 }
 
 static void CheckMetaTags()

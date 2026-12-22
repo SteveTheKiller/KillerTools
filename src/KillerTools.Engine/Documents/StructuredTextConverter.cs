@@ -26,7 +26,7 @@ public static class StructuredTextConverter
         .DisableAliases()
         .WithIndentedSequences()
         .WithQuotingNecessaryStrings()
-        .WithEventEmitter(next => new CarriageReturnEmitter(next))
+        .WithEventEmitter(next => new QuotingEmitter(next))
         .WithNewLine("\n")
         .Build();
 
@@ -50,7 +50,7 @@ public static class StructuredTextConverter
 
     public static string FormatYaml(string text, int indentSize = 2, bool sortKeys = false)
     {
-        if (indentSize is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(indentSize));
+        if (indentSize is < 2 or > 9)throw new ArgumentOutOfRangeException(nameof(indentSize));
         var value = ParseYaml(text);
         if (sortKeys) value = SortKeys(value);
         using var writer = new StringWriter { NewLine = "\n" };
@@ -121,13 +121,40 @@ public static class StructuredTextConverter
         return array;
     }
 
-    // A YAML block cannot hold a carriage return, so text with one is written in double quotes, where it is escaped.
-    private sealed class CarriageReturnEmitter(IEventEmitter next) : ChainedEventEmitter(next)
+    // Some text reads back only from double quotes: a YAML block cannot hold these line breaks,
+    // and YamlDotNet misreads a plain first key such as "a *b".
+    private sealed class QuotingEmitter(IEventEmitter next) : ChainedEventEmitter(next)
     {
+        private static readonly char[] LineBreaks = ['\r', '\u0085', '\u2028', '\u2029'];
+
+        // One emitter serves every call on the serializer, so this is kept per thread.
+        [ThreadStatic] private static bool _firstKey;
+
+        public override void Emit(MappingStartEventInfo eventInfo, IEmitter emitter)
+        {
+            _firstKey = true;
+            base.Emit(eventInfo, emitter);
+        }
+
+        public override void Emit(MappingEndEventInfo eventInfo, IEmitter emitter)
+        {
+            _firstKey = false;
+            base.Emit(eventInfo, emitter);
+        }
+
         public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
         {
-            if (eventInfo.Source.Value is string text && text.Contains('\r')) eventInfo.Style = ScalarStyle.DoubleQuoted;
+            if (eventInfo.Source.Value is string text && (text.IndexOfAny(LineBreaks) >= 0 || (_firstKey && IsMisreadAsKey(text))))
+                eventInfo.Style = ScalarStyle.DoubleQuoted;
+            _firstKey = false;
             base.Emit(eventInfo, emitter);
+        }
+
+        // A space or tab before "*", with no further space or tab after it.
+        private static bool IsMisreadAsKey(string text)
+        {
+            var lastSpace = text.AsSpan().LastIndexOfAny(' ', '\t');
+            return lastSpace >= 0 && lastSpace + 1 < text.Length && text[lastSpace + 1] == '*';
         }
     }
 }
