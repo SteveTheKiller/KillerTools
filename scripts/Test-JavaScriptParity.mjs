@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +32,13 @@ const fixtureRun = spawnSync('dotnet', ['run', '--project', 'tests/KillerTools.E
 });
 if (fixtureRun.status !== 0) throw new Error(fixtureRun.stderr || 'Unable to create signed PDF parity fixture');
 await writeFile(signedPdf, Buffer.from(JSON.parse(fixtureRun.stdout)[0].base64, 'base64'));
+
+// The engine and the website may pick different YAML text styles here, so these compare the values read back.
+const { parse: parseYaml } = createRequire(resolve(site, 'package.json'))('yaml');
+const yamlLongLine = 'word '.repeat(30);
+const yamlTexts = ['x\ny\n', 'x\n  y', 'x\n\n\n', '  x\ny', '  x\n y\n', '\n  x\ny', '          x\ny\n', '\tx\ny', '  x\r\n  y\r\n', `x\n${yamlLongLine}\n  y`, `  ${yamlLongLine}\ny`, `\n ${yamlLongLine}`, `\t${yamlLongLine}\ny`];
+const yamlDocuments = [{ list: yamlTexts, nested: { deeper: yamlTexts.map(text => ({ text, [text]: text })) } }, '  x\ny\n'];
+const yamlReadBackRequests = [2, 3, 4, 5, 6, 7, 8, 9].flatMap(indentSize => yamlDocuments.map(value => ({ operation: 'format_yaml', arguments: { text: JSON.stringify(value), indentSize, sortKeys: false } })));
 
 const requests = [
   { operation: 'text_statistics', arguments: { text: '' } },
@@ -118,6 +126,7 @@ const requests = [
   { operation: 'format_yaml', arguments: { text: 'c:\n  d: "x\\ry"\na: "x\\r\\ny\\nz"\nb:\n  - "x\\r\\n"\n  - "\\r\\nx"', indentSize: 4, sortKeys: true } },
   { operation: 'format_yaml', arguments: { text: 'b: 2\na: 1', indentSize: 2, sortKeys: true } },
   { operation: 'format_yaml', arguments: { text: 'root:\n  list:\n    - one\n    - two', indentSize: 4, sortKeys: false } },
+  ...yamlReadBackRequests,
   { operation: 'generate_meta_tags', arguments: { type: 'website', fields: { title: 'KillerTools', description: 'Useful tools', url: 'https://killertools.net', image: 'https://killertools.net/logo.png', 'twitter:site': '@killertools' } } },
   { operation: 'generate_meta_tags', arguments: { type: 'article', fields: { title: 'News', 'article:author': 'Steve', 'article:published_time': '2026-09-27' } } },
   { operation: 'describe_cron', arguments: { expression: '*/5 * * * *', use24HourTimeFormat: true, dayOfWeekStartIndexZero: true } },
@@ -255,6 +264,10 @@ async function oracleCall(name, args, allowError = false) {
 await oracleRequest('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'native-parity', version: '0.1.0' } });
 oracle.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
 
+for (const indentSize of [1, 10]) {
+  assert.match((await oracleCall('format_yaml', { text: 'a: 1', indentSize }, true)).error ?? '', /whole number from 2 to 9/);
+}
+
 const expected = [];
 for (const { operation, arguments: input } of requests) {
   if (operation === 'search_gifs') {
@@ -334,6 +347,11 @@ if (run.status !== 0) {
 function normalizeDynamicResults(values) {
   return values.map((value, index) => {
     const request = requests[index];
+    if (yamlReadBackRequests.includes(request)) {
+      const read = parseYaml(value.text);
+      assert.deepEqual(read, JSON.parse(request.arguments.text), `YAML changed at indent size ${request.arguments.indentSize}`);
+      return read;
+    }
     if (request.operation === 'generate_qr_code') return { valid: typeof value.svg === 'string' && value.svg.startsWith('<svg') && value.svg.length <= 65536 };
     if (request.operation === 'lookup_domain_rdap') return { ...value, events: value.events.map(event => event.eventAction === 'last update of RDAP database' ? { ...event, eventDate: '<dynamic>' } : event) };
     if (request.operation !== 'generate_password_private') return value;
