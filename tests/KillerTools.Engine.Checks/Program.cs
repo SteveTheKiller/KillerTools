@@ -30,6 +30,7 @@ var checks = new (string Name, Action Run)[]
     ("FIGlet text", CheckAsciiArt),
     ("emoji search", CheckEmojiSearch),
     ("SQL formatting", CheckSqlFormatting),
+    ("SQL nesting is bounded", CheckSqlNesting),
     ("PDF signature inspection", CheckPdfSignatures),
     ("case conversions", CheckCaseConversions),
     ("Lorem Ipsum generation", CheckLoremIpsum),
@@ -261,6 +262,26 @@ static void CheckSqlFormatting()
     Equal("   select a,\n          b\n     from t\n    where x = 1", SqlFormatter.Format("select a,b from t where x=1", "mysql", "preserve", "tabularRight", true));
     Throws<ArgumentException>(() => SqlFormatter.Format("select 1", "unknown"));
     Throws<ArgumentOutOfRangeException>(() => SqlFormatter.Format(new string('x', 4097)));
+
+    // The whole accepted length formats, not only short statements.
+    var columns = "select " + string.Join(",", Enumerable.Range(0, 2000).Select(index => $"c{index}"));
+    columns = columns[..columns.LastIndexOf(',', 4080)] + " from t";
+    var formatted = SqlFormatter.Format(columns);
+    Equal(true, formatted.StartsWith("SELECT\n  c0,\n  c1,\n", StringComparison.Ordinal));
+    Equal(columns.Count(character => character == ',') + 1, formatted.Split('\n').Count(line => line.StartsWith("  c", StringComparison.Ordinal)));
+}
+
+static void CheckSqlNesting()
+{
+    // Deep nesting is refused with an error the caller can catch, and the formatter keeps working afterward.
+    foreach (var count in new[] { 60, 4096 })
+    {
+        string? refusal = null;
+        try { SqlFormatter.Format(new string('(', count)); }
+        catch (Exception exception) { refusal = exception.GetType().Name; }
+        Equal(true, refusal is not null);
+        Equal("SELECT\n  a", SqlFormatter.Format("select a"));
+    }
 }
 
 static void CheckPdfSignatures()

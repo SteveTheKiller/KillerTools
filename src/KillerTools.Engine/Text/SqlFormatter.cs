@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Jint;
 using KillerTools.Engine.Reference;
 using JavaScriptEngine = Jint.Engine;
@@ -33,7 +34,13 @@ public static class SqlFormatter
             using var stream = EmbeddedCatalog.OpenBrotliBase64("KillerTools.Engine.Data.sql-formatter-15.9.0.br64");
             using var reader = new StreamReader(stream);
             var source = reader.ReadToEnd();
-            _engine = new JavaScriptEngine(options => options.TimeoutInterval(TimeSpan.FromSeconds(3)).LimitMemory(64_000_000));
+            _engine = new JavaScriptEngine(options =>
+            {
+                // Without the guard, deeply nested SQL overflows the native stack and ends the whole process.
+                options.Constraints.StackOverflowGuard = true;
+                // The memory limit counts every byte allocated during one call, not the memory held at once.
+                options.TimeoutInterval(TimeSpan.FromSeconds(10)).LimitMemory(512_000_000);
+            });
             _engine.Execute(source);
         }
 
@@ -46,8 +53,24 @@ public static class SqlFormatter
                 _engine.SetValue("__keywordCase", keywordCase);
                 _engine.SetValue("__indentStyle", indentStyle);
                 _engine.SetValue("__useTabs", useTabs);
-                return _engine.Evaluate("sqlFormatter.format(__sql,{language:__language,keywordCase:__keywordCase,indentStyle:__indentStyle,useTabs:__useTabs})").AsString();
+                return OnLargeStack(() => _engine.Evaluate("sqlFormatter.format(__sql,{language:__language,keywordCase:__keywordCase,indentStyle:__indentStyle,useTabs:__useTabs})").AsString());
             }
+        }
+
+        // The formatter recurses once per nesting level, and a caller's own stack is too small for ordinary nested SQL.
+        private static string OnLargeStack(Func<string> run)
+        {
+            var result = string.Empty;
+            ExceptionDispatchInfo? failure = null;
+            var thread = new Thread(() =>
+            {
+                try { result = run(); }
+                catch (Exception exception) { failure = ExceptionDispatchInfo.Capture(exception); }
+            }, 4 * 1024 * 1024) { IsBackground = true };
+            thread.Start();
+            thread.Join();
+            failure?.Throw();
+            return result;
         }
     }
 }
