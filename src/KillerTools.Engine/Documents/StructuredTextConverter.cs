@@ -90,6 +90,8 @@ public static class StructuredTextConverter
 
     private static object? Normalize(object? value) => value switch
     {
+        // JSON has no date type, and serializing the object would write out its properties.
+        TomlDateTime date => date.ToString(),
         TomlTable table => table.ToDictionary(entry => entry.Key, entry => Normalize(entry.Value), StringComparer.Ordinal),
         IDictionary dictionary => dictionary.Keys.Cast<object?>().ToDictionary(key => key?.ToString() ?? string.Empty, key => Normalize(dictionary[key!]), StringComparer.Ordinal),
         IEnumerable sequence when value is not string => sequence.Cast<object?>().Select(Normalize).ToList(),

@@ -50,6 +50,7 @@ var checks = new (string Name, Action Run)[]
     ("JSON5 formatting and diff", CheckStructuredJson),
     ("XML and JSON conversion", CheckXmlJson),
     ("YAML and TOML conversion", CheckYamlToml),
+    ("TOML dates and times", CheckTomlDates),
     ("meta tag generation", CheckMetaTags),
     ("GIF search", CheckGifSearch),
     ("cron descriptions", CheckCronDescriptions),
@@ -530,6 +531,40 @@ static void CheckYamlToml()
     Equal("a: 1\n", StructuredTextConverter.JsonToYaml("{a:1}"));
     Equal("a = 1", StructuredTextConverter.JsonToToml("{a:1}"));
     Equal("a: 1\nb: 2\n", StructuredTextConverter.FormatYaml("b: 2\na: 1", 2, true));
+}
+
+static void CheckTomlDates()
+{
+    foreach (var (written, expected) in new[]
+    {
+        ("1979-05-27T07:32:00Z", "1979-05-27T07:32:00Z"),
+        ("1979-05-27 07:32:00.120Z", "1979-05-27T07:32:00.120Z"),
+        ("1979-05-27T00:32:00-07:00", "1979-05-27T00:32:00-07:00"),
+        ("1979-05-27T00:32:00.999999+05:30", "1979-05-27T00:32:00.999999+05:30"),
+        ("1979-05-27T07:32:00", "1979-05-27T07:32:00"),
+        ("1979-05-27T00:32:00.5", "1979-05-27T00:32:00.5"),
+        ("1979-05-27", "1979-05-27"),
+        ("0001-01-01", "0001-01-01"),
+        ("07:32:00", "07:32:00"),
+        ("00:32:00.999999", "00:32:00.999999"),
+    })
+    {
+        Equal($"{{\n  \"d\": \"{expected}\"\n}}", StructuredTextConverter.TomlToJson($"d = {written}"));
+        Equal($"d: {expected}\n", StructuredTextConverter.TomlToYaml($"d = {written}"));
+    }
+
+    const string nested = """
+        days = [1979-05-27, [07:32:00]]
+        span = { start = 1979-05-27T07:32:00, zone = { at = 1979-05-27T00:32:00-07:00 } }
+        [table]
+        day = 1979-05-27
+        [[entries]]
+        at = 07:32:00.5
+        """;
+    Equal("{\"days\":[\"1979-05-27\",[\"07:32:00\"]],\"span\":{\"start\":\"1979-05-27T07:32:00\",\"zone\":{\"at\":\"1979-05-27T00:32:00-07:00\"}},\"table\":{\"day\":\"1979-05-27\"},\"entries\":[{\"at\":\"07:32:00.5\"}]}",
+        System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.TomlToJson(nested))!.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+    Equal("days:\n  - 1979-05-27\n  - - 07:32:00\nspan:\n  start: 1979-05-27T07:32:00\n  zone:\n    at: 1979-05-27T00:32:00-07:00\ntable:\n  day: 1979-05-27\nentries:\n  - at: 07:32:00.5\n",
+        StructuredTextConverter.TomlToYaml(nested));
 }
 
 static void CheckMetaTags()
