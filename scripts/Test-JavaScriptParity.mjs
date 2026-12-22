@@ -38,7 +38,11 @@ const { parse: parseYaml } = createRequire(resolve(site, 'package.json'))('yaml'
 const yamlLongLine = 'word '.repeat(30);
 const yamlTexts = ['x\ny\n', 'x\n  y', 'x\n\n\n', '  x\ny', '  x\n y\n', '\n  x\ny', '          x\ny\n', '\tx\ny', '  x\r\n  y\r\n', `x\n${yamlLongLine}\n  y`, `  ${yamlLongLine}\ny`, `\n ${yamlLongLine}`, `\t${yamlLongLine}\ny`];
 const yamlDocuments = [{ list: yamlTexts, nested: { deeper: yamlTexts.map(text => ({ text, [text]: text })) } }, '  x\ny\n'];
-const yamlReadBackRequests = [2, 3, 4, 5, 6, 7, 8, 9].flatMap(indentSize => yamlDocuments.map(value => ({ operation: 'format_yaml', arguments: { text: JSON.stringify(value), indentSize, sortKeys: false } })));
+const yamlReadBack = new Map([
+  ...[2, 3, 4, 5, 6, 7, 8, 9].flatMap(indentSize => yamlDocuments.map(value => [{ operation: 'format_yaml', arguments: { text: JSON.stringify(value), indentSize, sortKeys: false } }, value])),
+  ...[...yamlDocuments, ...yamlTexts].map(value => [{ operation: 'convert_json', arguments: { text: JSON.stringify(value), to: 'yaml' } }, value]),
+  ...yamlTexts.map(text => [{ operation: 'convert_toml', arguments: { text: `a = ${JSON.stringify(text)}\nb = [${JSON.stringify(text)}]\n[c]\nd = ${JSON.stringify(text)}`, to: 'yaml' } }, { a: text, b: [text], c: { d: text } }]),
+]);
 
 const requests = [
   { operation: 'text_statistics', arguments: { text: '' } },
@@ -126,7 +130,7 @@ const requests = [
   { operation: 'format_yaml', arguments: { text: 'c:\n  d: "x\\ry"\na: "x\\r\\ny\\nz"\nb:\n  - "x\\r\\n"\n  - "\\r\\nx"', indentSize: 4, sortKeys: true } },
   { operation: 'format_yaml', arguments: { text: 'b: 2\na: 1', indentSize: 2, sortKeys: true } },
   { operation: 'format_yaml', arguments: { text: 'root:\n  list:\n    - one\n    - two', indentSize: 4, sortKeys: false } },
-  ...yamlReadBackRequests,
+  ...yamlReadBack.keys(),
   { operation: 'generate_meta_tags', arguments: { type: 'website', fields: { title: 'KillerTools', description: 'Useful tools', url: 'https://killertools.net', image: 'https://killertools.net/logo.png', 'twitter:site': '@killertools' } } },
   { operation: 'generate_meta_tags', arguments: { type: 'article', fields: { title: 'News', 'article:author': 'Steve', 'article:published_time': '2026-09-27' } } },
   { operation: 'describe_cron', arguments: { expression: '*/5 * * * *', use24HourTimeFormat: true, dayOfWeekStartIndexZero: true } },
@@ -347,9 +351,9 @@ if (run.status !== 0) {
 function normalizeDynamicResults(values) {
   return values.map((value, index) => {
     const request = requests[index];
-    if (yamlReadBackRequests.includes(request)) {
+    if (yamlReadBack.has(request)) {
       const read = parseYaml(value.text);
-      assert.deepEqual(read, JSON.parse(request.arguments.text), `YAML changed at indent size ${request.arguments.indentSize}`);
+      assert.deepEqual(read, yamlReadBack.get(request), `YAML changed for ${JSON.stringify(request)}`);
       return read;
     }
     if (request.operation === 'generate_qr_code') return { valid: typeof value.svg === 'string' && value.svg.startsWith('<svg') && value.svg.length <= 65536 };
