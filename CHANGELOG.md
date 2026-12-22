@@ -26,7 +26,7 @@
 - Support standard BIP39 recovery phrase sizes and correct HTML metadata, ObjectId dates, and point-to-point subnet counts.
 
 - Updated the MAC vendor catalog to the current IEEE registry.
-- Updated libphonenumber-csharp to 9.0.45, Markdig to 1.4.2, QRCoder to 1.8.1, Tomlyn to 2.10.2 and YamlDotNet to 18.1.2.
+- Updated CronExpressionDescriptor to 2.53.0, Jint to 4.18.2, libphonenumber-csharp to 9.0.45, Markdig to 1.8.0, QRCoder to 1.10.0, Sphere10.HashLib4CSharp to 3.2.8, Tomlyn to 2.11.6 and YamlDotNet to 18.1.2.
 - Reference catalogs and translations are generated from the KillerTools website by `scripts/Sync-SiteCatalogs.mts`, and `Test-All.ps1` fails when they drift from it.
 
 ### Added
