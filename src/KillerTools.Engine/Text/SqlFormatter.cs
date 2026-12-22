@@ -10,7 +10,8 @@ public static class SqlFormatter
     private static readonly string[] Languages = ["bigquery", "db2", "hive", "mariadb", "mysql", "n1ql", "plsql", "postgresql", "redshift", "spark", "sql", "sqlite", "tsql"];
     private static readonly string[] KeywordCases = ["upper", "lower", "preserve"];
     private static readonly string[] IndentStyles = ["standard", "tabularLeft", "tabularRight"];
-    private static readonly Lazy<FormatterRuntime> Runtime = new(() => new());
+    private static FormatterRuntime? _runtime;
+    private static object? _runtimeSync;
 
     public static string Format(string sql, string language = "sql", string keywordCase = "upper", string indentStyle = "standard", bool useTabs = false)
     {
@@ -19,9 +20,27 @@ public static class SqlFormatter
         if (!KeywordCases.Contains(keywordCase, StringComparer.Ordinal)) throw new ArgumentException("Unsupported keyword case.", nameof(keywordCase));
         if (!IndentStyles.Contains(indentStyle, StringComparer.Ordinal)) throw new ArgumentException("Unsupported indent style.", nameof(indentStyle));
 
-        var output = Runtime.Value.Format(sql, language, keywordCase, indentStyle, useTabs);
+        // Built once and shared. A build that fails is not kept, so the next call tries again.
+        var output = OnLargeStack(() => LazyInitializer.EnsureInitialized(ref _runtime, ref _runtimeSync, () => new FormatterRuntime())
+            .Format(sql, language, keywordCase, indentStyle, useTabs));
         if (output.Length > 16_384) throw new InvalidDataException("Output is too large.");
         return output;
+    }
+
+    // The formatter recurses once per nesting level, and a caller's own stack is too small for ordinary nested SQL.
+    private static string OnLargeStack(Func<string> run)
+    {
+        var result = string.Empty;
+        ExceptionDispatchInfo? failure = null;
+        var thread = new Thread(() =>
+        {
+            try { result = run(); }
+            catch (Exception exception) { failure = ExceptionDispatchInfo.Capture(exception); }
+        }, 4 * 1024 * 1024) { IsBackground = true };
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+        return result;
     }
 
     private sealed class FormatterRuntime
@@ -53,24 +72,8 @@ public static class SqlFormatter
                 _engine.SetValue("__keywordCase", keywordCase);
                 _engine.SetValue("__indentStyle", indentStyle);
                 _engine.SetValue("__useTabs", useTabs);
-                return OnLargeStack(() => _engine.Evaluate("sqlFormatter.format(__sql,{language:__language,keywordCase:__keywordCase,indentStyle:__indentStyle,useTabs:__useTabs})").AsString());
+                return _engine.Evaluate("sqlFormatter.format(__sql,{language:__language,keywordCase:__keywordCase,indentStyle:__indentStyle,useTabs:__useTabs})").AsString();
             }
-        }
-
-        // The formatter recurses once per nesting level, and a caller's own stack is too small for ordinary nested SQL.
-        private static string OnLargeStack(Func<string> run)
-        {
-            var result = string.Empty;
-            ExceptionDispatchInfo? failure = null;
-            var thread = new Thread(() =>
-            {
-                try { result = run(); }
-                catch (Exception exception) { failure = ExceptionDispatchInfo.Capture(exception); }
-            }, 4 * 1024 * 1024) { IsBackground = true };
-            thread.Start();
-            thread.Join();
-            failure?.Throw();
-            return result;
         }
     }
 }

@@ -29,6 +29,7 @@ var checks = new (string Name, Action Run)[]
     ("text conversions", CheckTextConversions),
     ("FIGlet text", CheckAsciiArt),
     ("emoji search", CheckEmojiSearch),
+    ("SQL formatting from a small stack", CheckSqlSmallStack),
     ("SQL formatting", CheckSqlFormatting),
     ("SQL nesting is bounded", CheckSqlNesting),
     ("PDF signature inspection", CheckPdfSignatures),
@@ -283,6 +284,24 @@ static void CheckSqlNesting()
         Equal(true, refusal is not null);
         Equal("SELECT\n  a", SqlFormatter.Format("select a"));
     }
+}
+
+static void CheckSqlSmallStack()
+{
+    // Runs before any other SQL check, so the formatter itself is also built from this small stack.
+    var sql = "select " + string.Concat(Enumerable.Repeat("case when 1=1 then ", 10)) + "1" + string.Concat(Enumerable.Repeat(" end", 10));
+    var formatted = string.Empty;
+    Exception? failure = null;
+    var thread = new Thread(() =>
+    {
+        try { formatted = SqlFormatter.Format(sql, useTabs: true); }
+        catch (Exception exception) { failure = exception; }
+    }, 128 * 1024);
+    thread.Start();
+    thread.Join();
+    Equal(null, failure?.Message);
+    Equal(true, formatted.StartsWith("SELECT\n", StringComparison.Ordinal));
+    Equal("SELECT\n  a", SqlFormatter.Format("select a"));
 }
 
 static void CheckPdfSignatures()
