@@ -17,6 +17,7 @@
 - Report PDF changes after the last signature and distinguish whole-document coverage.
 - Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
 - Converting TOML to JSON or YAML writes dates and times as TOML has them, keeping the offset and fractional seconds, instead of a list of internal date fields.
+- YAML output keeps Windows line endings inside text values and keys instead of turning them into plain ones.
 - PDF signature inspection reports a missing file as not found instead of over the size limit.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
 - QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded. The browser build checks the clock itself, because its timer cannot fire while the reader is busy.

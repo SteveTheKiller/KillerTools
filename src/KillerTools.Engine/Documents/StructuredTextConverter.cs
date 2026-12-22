@@ -5,6 +5,7 @@ using Tomlyn;
 using Tomlyn.Model;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.EventEmitters;
 
 namespace KillerTools.Engine.Documents;
 
@@ -25,6 +26,7 @@ public static class StructuredTextConverter
         .DisableAliases()
         .WithIndentedSequences()
         .WithQuotingNecessaryStrings()
+        .WithEventEmitter(next => new CarriageReturnEmitter(next))
         .WithNewLine("\n")
         .Build();
 
@@ -117,5 +119,15 @@ public static class StructuredTextConverter
         var array = new TomlArray();
         foreach (var value in values) array.Add(ToTomlValue(value)!);
         return array;
+    }
+
+    // A YAML block cannot hold a carriage return, so text with one is written in double quotes, where it is escaped.
+    private sealed class CarriageReturnEmitter(IEventEmitter next) : ChainedEventEmitter(next)
+    {
+        public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
+        {
+            if (eventInfo.Source.Value is string text && text.Contains('\r')) eventInfo.Style = ScalarStyle.DoubleQuoted;
+            base.Emit(eventInfo, emitter);
+        }
     }
 }

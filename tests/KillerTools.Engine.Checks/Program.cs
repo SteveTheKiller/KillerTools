@@ -51,6 +51,7 @@ var checks = new (string Name, Action Run)[]
     ("XML and JSON conversion", CheckXmlJson),
     ("YAML and TOML conversion", CheckYamlToml),
     ("TOML dates and times", CheckTomlDates),
+    ("YAML output keeps line endings", CheckYamlLineEndings),
     ("meta tag generation", CheckMetaTags),
     ("GIF search", CheckGifSearch),
     ("cron descriptions", CheckCronDescriptions),
@@ -565,6 +566,38 @@ static void CheckTomlDates()
         System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.TomlToJson(nested))!.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     Equal("days:\n  - 1979-05-27\n  - - 07:32:00\nspan:\n  start: 1979-05-27T07:32:00\n  zone:\n    at: 1979-05-27T00:32:00-07:00\ntable:\n  day: 1979-05-27\nentries:\n  - at: 07:32:00.5\n",
         StructuredTextConverter.TomlToYaml(nested));
+}
+
+static void CheckYamlLineEndings()
+{
+    // Each value goes under a key, in a list, in a nested table and in a key, through every converter that writes YAML.
+    foreach (var value in new[] { "x\r\ny", "x\r\ny\nz", "x\ny\r\n", "x\r\n", "\r\nx", "\r\n", "x\r\n\r\n", "x\ry", "x\ny", "x\n", "1\r\n" })
+    {
+        var quoted = System.Text.Json.JsonSerializer.Serialize(value);
+        var key = System.Text.Json.JsonSerializer.Serialize("key " + value);
+        var json = $"{{\"a\":{quoted},\"list\":[{quoted}],{key}:{{\"b\":{quoted}}}}}";
+        var toml = $"a = {quoted}\nlist = [{quoted}]\n[{key}]\nb = {quoted}\n";
+        foreach (var yaml in new[]
+        {
+            StructuredTextConverter.JsonToYaml(json),
+            StructuredTextConverter.TomlToYaml(toml),
+            StructuredTextConverter.FormatYaml(json),
+            StructuredTextConverter.FormatYaml(json, 4, true),
+        })
+        {
+            var read = System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.YamlToJson(yaml))!;
+            Equal(value, read["a"]!.GetValue<string>());
+            Equal(value, read["list"]![0]!.GetValue<string>());
+            Equal(true, read["key " + value] is not null);
+            Equal(value, read["key " + value]!["b"]!.GetValue<string>());
+        }
+    }
+
+    Equal("a: \"x\\r\\ny\\nz\"\n", StructuredTextConverter.JsonToYaml("{\"a\":\"x\\r\\ny\\nz\"}"));
+    // Text with plain line endings stays a readable block.
+    Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.JsonToYaml("{\"a\":\"x\\ny\\n\"}"));
+    Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.TomlToYaml("a = \"x\\ny\\n\""));
+    Equal("a: >\n  x\n\n  y\n", StructuredTextConverter.FormatYaml("a: \"x\\ny\\n\""));
 }
 
 static void CheckMetaTags()
