@@ -2,7 +2,7 @@
 
 This repository contains the cross-platform .NET 10 engine for the KillerTools utility collection.
 
-The engine contains platform-neutral utility behavior and does not depend on MCP, a desktop interface, or Windows APIs. KillerMCP and the future KillerTools desktop app consume the versioned engine from their own repositories.
+The engine contains platform-neutral utility behavior and does not depend on MCP, a desktop interface, or Windows APIs. KillerMCP uses the versioned engine from its own repository, and the QR reader on [killertools.net](https://killertools.net) runs the same code in the browser.
 
 ## Current status
 
