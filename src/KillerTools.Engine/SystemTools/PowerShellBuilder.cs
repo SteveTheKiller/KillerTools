@@ -45,15 +45,16 @@ public static class PowerShellBuilder
             var matches = supplied.Where(value => value.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length == 0) continue;
             var value = matches[0].Value;
-            if ((value.ValueKind == JsonValueKind.String && value.GetString() == "") || (value.ValueKind == JsonValueKind.False)) continue;
+            if (value.ValueKind == JsonValueKind.String && value.GetString() == "") continue;
             var type = parameter.GetProperty("type").GetString();
             if (type == "switch")
             {
-                if (value.ValueKind != JsonValueKind.True) throw new InvalidOperationException($"-{name} must be a switch");
+                if (value.ValueKind == JsonValueKind.False) continue;
+                if (value.ValueKind != JsonValueKind.True) throw new InvalidOperationException($"-{name} is a switch. Set it to true or false");
                 parts.Add($"-{name}");
                 continue;
             }
-            if (value.ValueKind != JsonValueKind.String) throw new InvalidOperationException($"-{name} requires text");
+            if (value.ValueKind != JsonValueKind.String) throw new InvalidOperationException(Takes(name, type, parameter));
             var text = value.GetString()!.Trim();
             if (text.Length == 0) continue;
             parts.Add(type switch
@@ -68,6 +69,14 @@ public static class PowerShellBuilder
         var command = string.Join(' ', parts);
         if (command.Length > 4096) throw new InvalidOperationException("Generated command is too long");
         return new PowerShellCommand(command, item.GetProperty("requiresAdmin").GetBoolean());
+    }
+
+    // The catalog's own description names the accepted values where a parameter has a fixed set of them.
+    private static string Takes(string name, string? type, JsonElement parameter)
+    {
+        var kind = type switch { "int" => "a whole number, written as text", "scriptblock" => "a script block, written as text", "string[]" => "text, with commas between items", _ => "text" };
+        var example = parameter.TryGetProperty("placeholder", out var placeholder) && placeholder.GetString() is { Length: > 0 } sample ? $", such as {sample}" : "";
+        return $"-{name} takes {kind}{example}. {parameter.GetProperty("description").GetString()}";
     }
 
     private static string BuildArray(string name, string value)

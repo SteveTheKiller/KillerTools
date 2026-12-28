@@ -2,7 +2,10 @@ using KillerTools.Engine.Reference;
 
 namespace KillerTools.Engine.Network;
 
-public sealed record MacVendorResult(string Prefix, string? Details);
+/// <param name="Prefix">The first three bytes.</param>
+/// <param name="Details">The registered maker, or null when there is none.</param>
+/// <param name="Note">Why no maker can be found, when the address is one the device gave itself.</param>
+public sealed record MacVendorResult(string Prefix, string? Details, string? Note = null);
 
 public static class MacVendorLookup
 {
@@ -29,6 +32,13 @@ public static class MacVendorLookup
         }
 
         string prefix = cleaned[..6];
-        return new MacVendorResult(prefix, Catalog.Value.GetValueOrDefault(prefix));
+        string? details = Catalog.Value.GetValueOrDefault(prefix);
+        return new MacVendorResult(prefix, details, details is null && IsPrivate(prefix) ? PrivateNote : null);
     }
+
+    private const string PrivateNote = "This is a private address. The device or its software made it up, so it has no registered maker. "
+        + "Phones and computers use random ones like it for Wi-Fi, and virtual machines have them too.";
+
+    // The first byte's second lowest bit says that the address isn't from a maker, and its lowest that it means a group.
+    private static bool IsPrivate(string prefix) => (Convert.ToByte(prefix[..2], 16) & 0b11) == 0b10;
 }

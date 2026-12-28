@@ -23,12 +23,13 @@ public static class MicrosoftReferenceLookups
     private static readonly Lazy<WindowsEventEntry[]> Events = new(() => EmbeddedCatalog.DeserializeBrotliBase64<EventGroup[]>("KillerTools.Engine.Data.windows-events.br64").SelectMany(group => group.Events.Select(item => new WindowsEventEntry(group.Category, group.Log, item.Id, item.Name, item.Description, item.Severity))).ToArray());
     private static readonly Lazy<ExchangeNdrEntry[]> Ndrs = new(() => EmbeddedCatalog.DeserializeBrotliBase64<NdrGroup[]>("KillerTools.Engine.Data.exchange-ndr.br64").SelectMany(group => group.Codes.Select(item => new ExchangeNdrEntry(group.Category, item.Code, item.Name, item.Description, item.Cause, item.Fix, item.Severity))).ToArray());
 
-    public static IReadOnlyList<M365SkuEntry> SearchSkus(string query, int limit) => Skus.Value.Where(item => Match(query, item.Guid, item.StringId, item.Name, item.Description)).Take(limit).ToArray();
-    public static IReadOnlyList<WindowsErrorEntry> SearchErrors(string query, int limit) => Errors.Value.Where(item => Match(query, item.Decimal, item.Hex, item.Name, item.Description)).Take(limit).ToArray();
-    public static IReadOnlyList<WindowsEventEntry> SearchEvents(string query, int limit) => Events.Value.Where(item => Match(query, item.Id, item.Name, item.Description)).Take(limit).ToArray();
-    public static IReadOnlyList<ExchangeNdrEntry> SearchNdrs(string query, int limit) => Ndrs.Value.Where(item => Match(query, item.Code, item.Name, item.Description, item.Cause, item.Fix)).Take(limit).ToArray();
+    public static IReadOnlyList<M365SkuEntry> SearchSkus(string query, int limit) => Skus.Value.Where(item => Match(query, item.Guid, item.StringId, item.Name, item.Description)).CodesFirst(query, item => [item.Guid, item.StringId]).Take(limit).ToArray();
+    public static IReadOnlyList<WindowsErrorEntry> SearchErrors(string query, int limit) => Errors.Value.Where(item => Match(query, item.Decimal, item.Hex, item.Name, item.Description)).CodesFirst(query, item => [Text(item.Decimal), item.Hex, item.Name]).Take(limit).ToArray();
+    public static IReadOnlyList<WindowsEventEntry> SearchEvents(string query, int limit) => Events.Value.Where(item => Match(query, item.Id, item.Name, item.Description)).CodesFirst(query, item => [Text(item.Id)]).Take(limit).ToArray();
+    public static IReadOnlyList<ExchangeNdrEntry> SearchNdrs(string query, int limit) => Ndrs.Value.Where(item => Match(query, item.Code, item.Name, item.Description, item.Cause, item.Fix)).CodesFirst(query, item => [item.Code]).Take(limit).ToArray();
 
     public static (int Skus, int Errors, int Events, int Ndrs) Counts => (Skus.Value.Length, Errors.Value.Length, Events.Value.Length, Ndrs.Value.Length);
 
-    private static bool Match(string query, params object[] values) => values.Any(value => Convert.ToString(value, CultureInfo.InvariantCulture)!.Contains(query, StringComparison.OrdinalIgnoreCase));
+    private static bool Match(string query, params object[] values) => values.Any(value => Text(value).Contains(query, StringComparison.OrdinalIgnoreCase));
+    private static string Text(object value) => Convert.ToString(value, CultureInfo.InvariantCulture)!;
 }

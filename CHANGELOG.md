@@ -14,6 +14,9 @@
 
 ### Fixed
 
+- Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
+- Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
+- PowerShell Builder says what a parameter takes when it gets the wrong kind of value, and no longer drops a false that a text parameter can't use.
 - Report PDF changes after the last signature and distinguish whole-document coverage.
 - Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.
 - Converting TOML to JSON or YAML writes dates and times as TOML has them, keeping the offset and fractional seconds, instead of a list of internal date fields.
@@ -35,6 +38,8 @@
 
 ### Added
 
+- Cron descriptions take the names from @hourly to @yearly.
+- MAC vendor lookup says when an address is a private one the device made up itself.
 - Expanded firewall port coverage for common MSP platforms, including Fortinet, UniFi, and Calyptix.
 - Added Slovenian reference translations while preserving technical identifiers and command values.
 - Added Swedish and Korean reference translations, including the newer firewall port descriptions.

@@ -375,6 +375,14 @@ static void CheckMacVendorLookup()
     Equal("00000C", cisco.Prefix);
     Equal(true, cisco.Details?.StartsWith("Cisco Systems, Inc", StringComparison.Ordinal));
     Equal(null, MacVendorLookup.Lookup("02:00:00:00:00:00").Details);
+    Equal(null, cisco.Note);
+    // The second lowest bit of the first byte marks an address the device gave itself, so no maker can be found for it.
+    foreach (var address in new[] { "02:00:00:00:00:00", "DA-A1-19-00-00-01", "fe0000", "3E00.0000.0001", "76:00:00:00:00:00" })
+        Equal((address, true), (address, MacVendorLookup.Lookup(address).Note?.Contains("private", StringComparison.Ordinal) is true));
+    // An unlisted maker, a group of devices and a listed prefix with that bit set are not private addresses.
+    Equal(null, MacVendorLookup.Lookup("FC:FF:FF:00:00:01").Note);
+    Equal(null, MacVendorLookup.Lookup("33:33:00:00:00:01").Note);
+    Equal(null, MacVendorLookup.Lookup("AA:00:04:00:00:01").Note);
     Throws<FormatException>(() => MacVendorLookup.Lookup("00:00:0"));
 }
 
@@ -463,6 +471,19 @@ static void CheckPowerShellBuilder()
     Equal("Get-ADUser -Identity 'O''Brien' -Properties 'DisplayName','mail'", command.Command);
     Equal(false, command.RequiresAdmin);
     Throws<KeyNotFoundException>(() => PowerShellBuilder.Get("Not-A-Cmdlet"));
+
+    // A parameter that takes text or a number says what it takes, and false is refused there like true, never dropped.
+    foreach (var (cmdlet, name, value, says) in new (string, string, object, string)[]
+    {
+        ("Get-NetFirewallRule", "Enabled", true, "True, False, NotConfigured"), ("Get-NetFirewallRule", "Enabled", false, "True, False, NotConfigured"),
+        ("Get-ADUser", "Identity", true, "jsmith"), ("Get-ADUser", "Filter", 5, "script block"),
+    })
+    {
+        try { throw new InvalidOperationException($"{cmdlet} -{name} {value} was built as: {PowerShellBuilder.Build(cmdlet, System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, object> { [name] = value })).Command}"); }
+        catch (InvalidOperationException exception) { Equal((exception.Message, true), (exception.Message, exception.Message.StartsWith($"-{name} ", StringComparison.Ordinal) && exception.Message.Contains(says, StringComparison.Ordinal))); }
+    }
+    Equal("Get-NetFirewallRule -Enabled 'True'", PowerShellBuilder.Build("Get-NetFirewallRule", System.Text.Json.JsonSerializer.SerializeToElement(new { Enabled = "True" })).Command);
+    Equal("New-ADUser", PowerShellBuilder.Build("New-ADUser", System.Text.Json.JsonSerializer.SerializeToElement(new { Enabled = false })).Command);
 }
 
 static void CheckPowerShellBuilderQuotes()
@@ -489,6 +510,24 @@ static void CheckMicrosoftReferenceLookups()
     Equal("CBS_E_SOURCE_MISSING", MicrosoftReferenceLookups.SearchErrors("0x800F081F", 1)[0].Name);
     Equal(true, MicrosoftReferenceLookups.SearchEvents("Schannel", 20).Any(entry => entry.Id == 36887));
     Equal(true, MicrosoftReferenceLookups.SearchNdrs("5.7.705", 5).Any(entry => entry.Code == "5.7.705"));
+
+    // The exact number or code stands first, then the ones that begin with it, then every other match.
+    CheckOrder("41", MicrosoftReferenceLookups.SearchEvents("41", 20), entry => [$"{entry.Id}"]);
+    CheckOrder("4624", MicrosoftReferenceLookups.SearchEvents("4624", 20), entry => [$"{entry.Id}"]);
+    CheckOrder("5", MicrosoftReferenceLookups.SearchErrors("5", 20), entry => [$"{entry.Decimal}", entry.Hex, entry.Name]);
+    CheckOrder("0x80070005", MicrosoftReferenceLookups.SearchErrors("0x80070005", 20), entry => [$"{entry.Decimal}", entry.Hex, entry.Name]);
+    CheckOrder("5.7.1", MicrosoftReferenceLookups.SearchNdrs("5.7.1", 20), entry => [entry.Code]);
+    CheckOrder("SPE_E5", MicrosoftReferenceLookups.SearchSkus("spe_e5", 20), entry => [entry.Guid, entry.StringId]);
+    CheckOrder("80", PortProtocolLookup.Search("80", 20), entry => [entry.Port.ToString()]);
+    CheckOrder("53", PortProtocolLookup.Search("53", 20), entry => [entry.Port.ToString()]);
+}
+
+static void CheckOrder<T>(string query, IReadOnlyList<T> found, Func<T, string[]> codes)
+{
+    var ranks = found.Select(entry => codes(entry).Any(code => code.Equals(query, StringComparison.OrdinalIgnoreCase)) ? 0
+        : codes(entry).Any(code => code.StartsWith(query, StringComparison.OrdinalIgnoreCase)) ? 1 : 2).ToArray();
+    Equal((query, 0), (query, ranks[0]));
+    Equal((query, true), (query, ranks.SequenceEqual(ranks.Order())));
 }
 
 static void CheckPortProtocolLookup()
@@ -683,6 +722,38 @@ static void CheckCronDescriptions()
 {
     Equal("Every 5 minutes, every hour, every day", CronDescriptions.Describe("*/5 * * * *"));
     Throws<FormatException>(() => CronDescriptions.Describe("not a cron expression"));
+
+    // Every number has to be one its field can hold, on its own, in a list, in a range or as a step.
+    foreach (var (expression, field) in new[]
+    {
+        ("99 99 * * *", "minute"), ("60 * * * *", "minute"), ("0 24 * * *", "hour"), ("0 0 0 * *", "day of the month"), ("0 0 32 * *", "day of the month"),
+        ("0 0 * 0 *", "month"), ("0 0 * 13 *", "month"), ("0 0 * * 8", "day of the week"), ("5,60 * * * *", "minute"), ("0 8-25 * * *", "hour"),
+        ("*/0 * * * *", "minute"), ("*/90 * * * *", "minute"), ("0 1/99 * * *", "hour"), ("0 0 1,,2 * *", "day of the month"), ("0 0 * JAM *", "month"),
+        ("60 0 0 * * *", "second"), ("0 0 0 1 1 * 1800", "year"), ("0 0 * * MON#6", "day of the week"), ("0 0 40W * *", "day of the month"), ("-1 * * * *", "minute"),
+    })
+    {
+        try { throw new InvalidOperationException($"{expression} was described as: {CronDescriptions.Describe(expression)}"); }
+        catch (FormatException exception) { Equal((expression, true), (expression, exception.Message.Contains(field, StringComparison.Ordinal))); }
+    }
+    Throws<FormatException>(() => CronDescriptions.Describe("0 0 * * 0", dayOfWeekStartIndexZero: false));
+
+    // What a field can hold still works, at both ends and in every form.
+    foreach (var expression in new[]
+    {
+        "0 0 1 1 0", "59 23 31 12 7", "0,15,59 * * * *", "0 0-23/2 * * *", "*/59 * * * *", "0 9 * JAN-DEC MON-FRI", "0 9 * jan sun", "0 0 L * *", "0 0 LW * *", "0 0 15W * *", "0 0 L-3 * ?",
+        "0 0 ? * MON#2", "0 0 ? * 5L", "30 0 9 * * 1-5", "0 0 18 ? * SUN", "0 0 12 1 1 ? 2027", "0 0 12 * * ? 2026-2030",
+    })
+        Equal((expression, true), (expression, CronDescriptions.Describe(expression).Length > 0));
+    Equal(true, CronDescriptions.Describe("0 0 * * 7", dayOfWeekStartIndexZero: false).Contains("Saturday", StringComparison.Ordinal));
+
+    // The names cron gives the usual schedules.
+    foreach (var (name, expression) in new[]
+    {
+        ("@hourly", "0 * * * *"), ("@daily", "0 0 * * *"), ("@midnight", "0 0 * * *"), ("@weekly", "0 0 * * SUN"), ("@monthly", "0 0 1 * *"), ("@yearly", "0 0 1 1 *"), ("@annually", "0 0 1 1 *"), (" @Daily ", "0 0 * * *"),
+    })
+        Equal(CronDescriptions.Describe(expression), CronDescriptions.Describe(name));
+    Equal(true, CronDescriptions.Describe("@weekly", dayOfWeekStartIndexZero: false).Contains("Sunday", StringComparison.Ordinal));
+    Throws<FormatException>(() => CronDescriptions.Describe("@reboot"));
 }
 
 static void CheckNetworkCalculations()

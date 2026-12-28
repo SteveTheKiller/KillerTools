@@ -20,7 +20,7 @@ public static class PortProtocolLookup
                 || entry.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || entry.Service.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || entry.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Take(limit).ToArray();
+            .CodesFirst(query, entry => [PortText(entry.Port)]).Take(limit).ToArray();
     }
 
     private static string PortText(JsonElement port) => port.ValueKind == JsonValueKind.String ? port.GetString()! : port.GetInt32().ToString(CultureInfo.InvariantCulture);
