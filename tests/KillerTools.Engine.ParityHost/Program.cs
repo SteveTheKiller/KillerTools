@@ -124,7 +124,9 @@ static object DateTimeResult(JsonElement arguments)
 static object MacVendorResult(JsonElement arguments)
 {
     var value = MacVendorLookup.Lookup(arguments.GetProperty("macAddress").GetString()!);
-    return new { prefix = value.Prefix, details = value.Details };
+    return value.Note is null
+        ? new { prefix = value.Prefix, details = value.Details }
+        : new { prefix = value.Prefix, details = value.Details, note = value.Note };
 }
 
 static object PowerShellBuildResult(JsonElement arguments)

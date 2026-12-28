@@ -16,6 +16,7 @@
 
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
+- Corrected registry paths, defaults and recommended values in the Group Policy table, and names in the license and bounce code tables, and removed entries that were listed twice or don't exist.
 - PowerShell Builder says what a parameter takes when it gets the wrong kind of value, and no longer drops a false that a text parameter can't use.
 - Report PDF changes after the last signature and distinguish whole-document coverage.
 - Updated System.Security.Cryptography.Pkcs to 10.0.16 for the GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7 advisories.

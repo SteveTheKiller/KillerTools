@@ -406,7 +406,7 @@ static void CheckCaseConversions()
 
 static void CheckGroupPolicyLookup()
 {
-    Equal(633, GroupPolicyLookup.Count);
+    Equal(580, GroupPolicyLookup.Count);
     Equal("Minimum Password Length", GroupPolicyLookup.Search("minimum password length", 1)[0].Name);
     Equal("Độ dài mật khẩu tối thiểu", ReferenceTranslations.Translate("group-policy-reference", "vi", "Minimum Password Length"));
 }
@@ -500,10 +500,10 @@ static void CheckPowerShellBuilderQuotes()
 static void CheckMicrosoftReferenceLookups()
 {
     var counts = MicrosoftReferenceLookups.Counts;
-    Equal(261, counts.Skus);
+    Equal(258, counts.Skus);
     Equal(270, counts.Errors);
     Equal(330, counts.Events);
-    Equal(158, counts.Ndrs);
+    Equal(159, counts.Ndrs);
     Equal("ERROR_ACCESS_DENIED", MicrosoftReferenceLookups.SearchErrors("0x00000005", 1)[0].Name);
     Equal(4625, MicrosoftReferenceLookups.SearchEvents("failed logon", 1)[0].Id);
     Equal("5.7.23", MicrosoftReferenceLookups.SearchNdrs("SPF Validation Failed", 1)[0].Code);
