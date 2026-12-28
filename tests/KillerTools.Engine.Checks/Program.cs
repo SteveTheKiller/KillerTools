@@ -736,6 +736,8 @@ static void CheckCveLookup()
     Equal(true, result.Results.Single().CisaExploited);
     Equal("ToolShell", result.Results.Single().Chains.Single().Name);
     Equal("CVE-2025-53771", result.Results.Single().Chains.Single().OtherCves.Single());
+    foreach (var (name, id) in new[] { ("upload2shell", "CVE-2026-125396"), ("Upload 2 Shell", "CVE-2026-125396"), ("brotli2shell", "CVE-2026-111497"), ("Brotli 2 Shell", "CVE-2026-111497") })
+        Equal(id, CveLookup.LookupAsync(name, client).GetAwaiter().GetResult().AliasIds?.Single());
 }
 
 static void CheckPortableUtilities()
