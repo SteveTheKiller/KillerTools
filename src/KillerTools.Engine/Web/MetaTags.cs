@@ -24,6 +24,9 @@ public static class MetaTags
         ["video.other"] = ["video:actor", "video:director", "video:writer", "video:duration", "video:release_date", "video:tag"],
     };
 
+    // Fields in these Open Graph namespaces are whole property names, so they take no og: in front.
+    private static readonly string[] OpenGraphNamespaces = ["og:", "article:", "book:", "profile:", "music:", "video:"];
+
     public static string Generate(string type, IEnumerable<KeyValuePair<string, string>> fields)
     {
         if (!TypeFields.TryGetValue(type, out var typeFields)) throw new ArgumentException("Unknown page type.", nameof(type));
@@ -78,7 +81,10 @@ public static class MetaTags
     private static string BuildGroup(string title, string attribute, string prefix, IEnumerable<KeyValuePair<string, string>> fields)
     {
         var lines = new List<string> { $"<!-- {title} -->" };
-        lines.AddRange(fields.Select(field => $"<meta {attribute}=\"{prefix}{field.Key.Trim()}\" content=\"{System.Net.WebUtility.HtmlEncode(field.Value.Trim())}\" />"));
+        lines.AddRange(fields.Select(field => $"<meta {attribute}=\"{(HasOwnNamespace(field.Key) ? "" : prefix)}{field.Key.Trim()}\" content=\"{System.Net.WebUtility.HtmlEncode(field.Value.Trim())}\" />"));
         return string.Join('\n', lines);
     }
+
+    private static bool HasOwnNamespace(string key) =>
+        OpenGraphNamespaces.Any(name => key.StartsWith(name, StringComparison.Ordinal));
 }

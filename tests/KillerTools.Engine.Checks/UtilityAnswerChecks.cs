@@ -93,6 +93,22 @@ internal static class UtilityAnswerChecks
             Equal(rankine, temperatures["rankine"]);
         }
 
+        // Delisle runs backwards, so colder is a higher number there.
+        foreach (var (scale, absoluteZero, colder) in new[]
+        {
+            ("kelvin", 0d, -0.01), ("celsius", -273.15, -300d), ("fahrenheit", -459.67, -459.68), ("rankine", 0d, -1d),
+            ("delisle", 559.725, 559.73), ("newton", -90.1395, -90.14), ("reaumur", -218.52, -218.53), ("romer", -135.90375, -135.91),
+        })
+        {
+            var coldest = Temperatures.Convert(absoluteZero, scale);
+            Equal(0d, coldest["kelvin"]);
+            Equal(-273.15, coldest["celsius"]);
+            var refusal = "";
+            try { Temperatures.Convert(colder, scale); }
+            catch (ArgumentException exception) { refusal = exception.Message; }
+            Equal(FormattableString.Invariant($"Nothing is colder than absolute zero, which is {absoluteZero} on the {scale} scale."), refusal);
+        }
+
         Equal(2026, RomanNumerals.ToArabic(" mmxxvi "));
         Equal(null, RomanNumerals.ToArabic(""));
         Equal(null, RomanNumerals.ToArabic(" "));

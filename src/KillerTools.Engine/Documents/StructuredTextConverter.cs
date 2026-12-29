@@ -21,6 +21,7 @@ public static class StructuredTextConverter
     private static readonly IDeserializer YamlDeserializer = new DeserializerBuilder()
         .WithAttemptingUnquotedStringTypeDeserialization()
         .WithDuplicateKeyChecking()
+        .WithNodeDeserializer(new BareWordReader(), where => where.OnTop())
         .Build();
     private static readonly ISerializer YamlSerializer = new SerializerBuilder()
         .DisableAliases()
@@ -29,6 +30,14 @@ public static class StructuredTextConverter
         .WithEventEmitter(next => new QuotingEmitter(next))
         .WithNewLine("\n")
         .Build();
+
+    // YAML 1.1 readers, such as Ansible and PyYAML, take these for true, false or null.
+    private static readonly HashSet<string> Yaml11Words =
+        new(["y", "n", "yes", "no", "on", "off", "true", "false", "null", "~"], StringComparer.OrdinalIgnoreCase);
+
+    // While YAML is formatted: the words above that had no quotes in it, which then get none.
+    // They are told apart by instance, because the same word can stand in the file both ways.
+    [ThreadStatic] private static HashSet<object>? _bareWords;
 
     public static string JsonToYaml(string text) => ToYaml(StructuredJson.Parse(text));
     public static string JsonToToml(string text) => ToToml(StructuredJson.Parse(text));
@@ -51,12 +60,17 @@ public static class StructuredTextConverter
     public static string FormatYaml(string text, int indentSize = 2, bool sortKeys = false)
     {
         if (indentSize is < 2 or > 9)throw new ArgumentOutOfRangeException(nameof(indentSize));
-        var value = ParseYaml(text);
-        if (sortKeys) value = SortKeys(value);
-        using var writer = new StringWriter { NewLine = "\n" };
-        var settings = new EmitterSettings(indentSize, int.MaxValue, false, 1024, false, true, "\n", false);
-        YamlSerializer.Serialize(new Emitter(writer, settings), value);
-        return writer.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
+        _bareWords = new(ReferenceEqualityComparer.Instance);
+        try
+        {
+            var value = ParseYaml(text);
+            if (sortKeys) value = SortKeys(value);
+            using var writer = new StringWriter { NewLine = "\n" };
+            var settings = new EmitterSettings(indentSize, int.MaxValue, false, 1024, false, true, "\n", false);
+            YamlSerializer.Serialize(new Emitter(writer, settings), value);
+            return writer.ToString().Replace("\r\n", "\n", StringComparison.Ordinal);
+        }
+        finally { _bareWords = null; }
     }
 
     private static object? ParseYaml(string text)
@@ -121,6 +135,23 @@ public static class StructuredTextConverter
         return array;
     }
 
+    // Notes the bare words that YAML 1.2 reads as text, and leaves everything else to the readers after it.
+    private sealed class BareWordReader : INodeDeserializer
+    {
+        public bool Deserialize(IParser reader, Type expectedType, Func<IParser, Type, object?> nestedObjectDeserializer, out object? value, ObjectDeserializer rootDeserializer)
+        {
+            value = null;
+            if (_bareWords is null || !reader.Accept<YamlDotNet.Core.Events.Scalar>(out var scalar) || scalar.Style != ScalarStyle.Plain || !scalar.Tag.IsEmpty
+                || !Yaml11Words.Contains(scalar.Value) || scalar.Value is "~" or "true" or "True" or "TRUE" or "false" or "False" or "FALSE" or "null" or "Null" or "NULL")
+                return false;
+            reader.MoveNext();
+            var word = new string(scalar.Value.AsSpan());
+            _bareWords.Add(word);
+            value = word;
+            return true;
+        }
+    }
+
     // Some text reads back only from double quotes: a YAML block cannot hold these line breaks,
     // and YamlDotNet misreads a plain first key such as "a *b".
     private sealed class QuotingEmitter(IEventEmitter next) : ChainedEventEmitter(next)
@@ -144,7 +175,8 @@ public static class StructuredTextConverter
 
         public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
         {
-            if (eventInfo.Source.Value is string text && (text.IndexOfAny(LineBreaks) >= 0 || (_firstKey && IsMisreadAsKey(text))))
+            if (eventInfo.Source.Value is string text && (text.IndexOfAny(LineBreaks) >= 0 || (_firstKey && IsMisreadAsKey(text))
+                || (Yaml11Words.Contains(text) && _bareWords?.Contains(text) != true)))
                 eventInfo.Style = ScalarStyle.DoubleQuoted;
             _firstKey = false;
             base.Emit(eventInfo, emitter);

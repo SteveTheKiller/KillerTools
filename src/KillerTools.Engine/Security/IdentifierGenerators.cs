@@ -9,8 +9,12 @@ public static class IdentifierGenerators
     private const string UlidAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private static readonly DateTimeOffset GregorianEpoch = new(1582, 10, 15, 0, 0, 0, TimeSpan.Zero);
 
-    public static IReadOnlyList<string> GenerateUlids(int count) =>
-        Enumerable.Range(0, count).Select(_ => GenerateUlid()).ToArray();
+    /// <summary>ULIDs that sort in the order they were made.</summary>
+    public static IReadOnlyList<string> GenerateUlids(int count)
+    {
+        UInt128 previous = 0;
+        return Enumerable.Range(0, count).Select(_ => FormatUlid(previous = NextUlid(previous))).ToArray();
+    }
 
     public static IReadOnlyList<string> GenerateUuids(string version, int count, string? name = null, string? namespaceValue = null)
     {
@@ -36,16 +40,24 @@ public static class IdentifierGenerators
         }).ToArray();
     }
 
-    private static string GenerateUlid()
+    // 48 bits of time and 80 random ones. In the millisecond of the one before, or after the clock was set back,
+    // it is the one before plus 1.
+    private static UInt128 NextUlid(UInt128 previous)
     {
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var timestamp = (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (timestamp <= previous >> 80) return previous + 1;
         Span<byte> random = stackalloc byte[10];
         RandomNumberGenerator.Fill(random);
-        UInt128 value = (ulong)timestamp;
+        UInt128 value = timestamp;
         foreach (var item in random)
         {
             value = (value << 8) | item;
         }
+        return value;
+    }
+
+    private static string FormatUlid(UInt128 value)
+    {
         Span<char> output = stackalloc char[26];
         for (var index = output.Length - 1; index >= 0; index--)
         {

@@ -384,6 +384,17 @@ static void CheckColorConversion()
     Equal("rebeccapurple", ColorConverter.Convert("rebeccapurple").Name);
     Equal("#ff0000", ColorConverter.Convert("device-cmyk(0% 100% 100% 0%)").Hex);
     Throws<FormatException>(() => ColorConverter.Convert("not-a-color"));
+
+    for (var alpha = 0; alpha < 255; alpha++)
+    {
+        var color = ColorConverter.Convert($"#112233{alpha:x2}");
+        Equal($"#112233{alpha:x2}", color.Hex);
+        // The other notations carry the same alpha.
+        Equal(color.Hex, ColorConverter.Convert(color.Rgb).Hex);
+    }
+    Equal("#112233", ColorConverter.Convert("#112233ff").Hex);
+    Equal("rgba(17, 34, 51, 0.267)", ColorConverter.Convert("#11223344").Rgb);
+    Equal("rgba(17, 34, 51, 0.5)", ColorConverter.Convert("#11223380").Rgb);
 }
 
 static void CheckMacVendorLookup()
@@ -629,6 +640,20 @@ static void CheckYamlToml()
     Equal("a: 1\n", StructuredTextConverter.JsonToYaml("{a:1}"));
     Equal("a = 1", StructuredTextConverter.JsonToToml("{a:1}"));
     Equal("a: 1\nb: 2\n", StructuredTextConverter.FormatYaml("b: 2\na: 1", 2, true));
+
+    // YAML 1.1 readers take these words for true, false or null, so text that says them is quoted.
+    foreach (var word in new[] { "y", "Y", "n", "N", "yes", "Yes", "yEs", "no", "NO", "on", "On", "off", "OFF", "true", "tRue", "false", "fAlse", "null", "nUll", "~", "" })
+    {
+        Equal($"a: \"{word}\"\n", StructuredTextConverter.JsonToYaml($"{{\"a\":\"{word}\"}}"));
+        Equal($"a: \"{word}\"\n", StructuredTextConverter.TomlToYaml($"a = \"{word}\""));
+        Equal($"\"{word}\": 1\n", StructuredTextConverter.JsonToYaml($"{{\"{word}\":1}}"));
+        Equal($"{{\n  \"a\": \"{word}\"\n}}", StructuredTextConverter.YamlToJson(StructuredTextConverter.JsonToYaml($"{{\"a\":\"{word}\"}}")));
+    }
+    Equal("a: true\nb: false\nc: nobody\nd: yes sir\n", StructuredTextConverter.JsonToYaml("{\"a\":true,\"b\":false,\"c\":\"nobody\",\"d\":\"yes sir\"}"));
+    // Formatting keeps what the file said: a bare yes may mean true to its reader, and a quoted one is text.
+    Equal("\"off\": \"no\"\non:\n  push: yes\n  tags:\n    - \"y\"\n    - n\n",
+        StructuredTextConverter.FormatYaml("on:\n  push: yes\n  tags: ['y', n]\n'off': \"no\"", 2, true));
+    Equal("a: \"yes\"\nb: yes\n", StructuredTextConverter.FormatYaml("a: !!str yes\nb: yes"));
 }
 
 static void CheckTomlDates()
@@ -733,6 +758,15 @@ static void CheckMetaTags()
     Equal(true, html.Contains("<meta name=\"twitter:title\" content=\"KillerTools\" />", StringComparison.Ordinal));
     Equal(true, MetaTags.Generate("website", [new("title", "A \"B\" & C")]).Contains("A &quot;B&quot; &amp; C", StringComparison.Ordinal));
     Throws<ArgumentException>(() => MetaTags.Generate("website", [new("unknown", "value")]));
+
+    // Article, book, profile, music and video fields are properties of their own in Open Graph, not og: ones.
+    foreach (var (type, field) in new[] { ("article", "article:author"), ("book", "book:isbn"), ("profile", "profile:first_name"), ("music.song", "music:album:track"), ("video.movie", "video:actor") })
+    {
+        var typed = MetaTags.Generate(type, [new(field, "x"), new("image:alt", "y")]);
+        Equal(true, typed.Contains($"<meta property=\"{field}\" content=\"x\" />", StringComparison.Ordinal));
+        Equal(true, typed.Contains($"<meta property=\"og:type\" content=\"{type}\" />", StringComparison.Ordinal));
+        Equal(true, typed.Contains("<meta property=\"og:image:alt\" content=\"y\" />", StringComparison.Ordinal));
+    }
 }
 
 static void CheckCronDescriptions()
@@ -884,6 +918,10 @@ static void CheckIdentifierGenerators()
     var ulid = IdentifierGenerators.GenerateUlids(1)[0];
     Equal(26, ulid.Length);
     Equal(true, ulid.All(character => "0123456789ABCDEFGHJKMNPQRSTVWXYZ".Contains(character)));
+    // Most of a batch shares a millisecond, and still sorts in the order it was made.
+    var batch = IdentifierGenerators.GenerateUlids(1000);
+    Equal(true, batch.Zip(batch.Skip(1)).All(pair => string.CompareOrdinal(pair.First, pair.Second) < 0));
+    Equal(true, batch.All(item => item.Length == 26));
 }
 
 static void CheckJwt()
@@ -944,6 +982,15 @@ static void CheckBcrypt()
     Throws<FormatException>(() => PasswordBcrypt.Verify("private", bcryptJsHash.Replace("$04$", "$15$")));
     var hash = PasswordBcrypt.Hash("private", 4);
     Equal(true, PasswordBcrypt.Verify("private", hash));
+
+    // bcrypt reads 72 bytes, so a longer value still works, with a warning. The euro sign is three bytes.
+    foreach (var value in new[] { "", "private", new string('A', 72), new string('€', 24) })
+        Equal(null, PasswordBcrypt.LengthWarning(value));
+    foreach (var (value, bytes) in new[] { (new string('A', 73), 73), (new string('€', 25), 75) })
+        Equal($"bcrypt reads only the first 72 bytes, and this value has {bytes}. Anything after them isn't checked, so another value that starts with the same 72 bytes matches too.", PasswordBcrypt.LengthWarning(value));
+    var longHash = PasswordBcrypt.Hash(new string('A', 72) + "11111111", 4);
+    Equal(true, PasswordBcrypt.Verify(new string('A', 72) + "99999999", longHash));
+    Equal(false, PasswordBcrypt.Verify(new string('A', 71) + "B11111111", longHash));
 }
 
 static void CheckPasswordStrength()
@@ -1026,6 +1073,22 @@ static void CheckFilmDevelopment()
     Equal(0d, result.WaterMl);
     Equal("bw", result.Process);
     Throws<KeyNotFoundException>(() => FilmDevelopment.Calculate("Unknown", "d76"));
+
+    foreach (var (seconds, shown) in new[] { (29.4, "29s"), (59.4, "59s"), (59.5, "1m"), (60d, "1m"), (119.4, "1m 59s"), (119.7, "2m"), (390d, "6m 30s"), (3599.6, "60m") })
+        Equal(shown, FilmDevelopment.Calculate("Ilford HP5 Plus", "d76", baseSeconds: seconds).DisplayTime);
+
+    // Black and white film has no color process, with or without a time of its own.
+    foreach (var developer in new[] { "c41", "e6" })
+        foreach (var seconds in new double?[] { null, 195 })
+        {
+            var refusal = "";
+            try { FilmDevelopment.Calculate("Ilford HP5 Plus", developer, baseSeconds: seconds, temperatureC: 38); }
+            catch (InvalidOperationException exception) { refusal = exception.Message; }
+            Equal(true, refusal.StartsWith("Ilford HP5 Plus is black and white film", StringComparison.Ordinal));
+        }
+    // XP2 Super is black and white film made for C-41, and color film takes a time of its own in any developer.
+    Equal(195d, FilmDevelopment.Calculate("Ilford XP2 Super", "c41", temperatureC: 38).FinalSeconds);
+    Equal(300d, FilmDevelopment.Calculate("Fujifilm Velvia 50", "c41", baseSeconds: 300, temperatureC: 38).FinalSeconds);
 }
 
 static void CheckHtmlAndDiff()

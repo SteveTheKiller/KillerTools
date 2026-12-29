@@ -60,7 +60,14 @@ public static partial class ColorConverter
     {
         if (value.Length is 3 or 4) value = string.Concat(value.Select(c => $"{c}{c}"));
         var r = System.Convert.ToInt32(value[..2], 16); var g = System.Convert.ToInt32(value[2..4], 16); var b = System.Convert.ToInt32(value[4..6], 16);
-        return new(r, g, b, value.Length == 8 ? Round(System.Convert.ToInt32(value[6..], 16) / 255d, 2) : 1);
+        return new(r, g, b, value.Length == 8 ? HexAlpha(System.Convert.ToInt32(value[6..], 16)) : 1);
+    }
+
+    // Two decimals where they give the same byte back, as 0.5 does for 80, and three where they don't.
+    private static double HexAlpha(int value)
+    {
+        var alpha = Round(value / 255d, 2);
+        return Round(alpha * 255) == value ? alpha : Round(value / 255d, 3);
     }
 
     private static Rgba FromHsl(double h, double s, double l, double a)

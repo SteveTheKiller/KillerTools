@@ -7,6 +7,12 @@ public static class Temperatures
     public static IReadOnlyDictionary<string, double> Convert(double value, string scale)
     {
         var kelvin = ToKelvin(value, scale);
+        // Absolute zero itself can come out a hair below 0 in the other scales.
+        if (kelvin < -1e-9)
+        {
+            var absoluteZero = System.Math.Round(FromKelvin(0, scale), 5);
+            throw new ArgumentException(FormattableString.Invariant($"Nothing is colder than absolute zero, which is {absoluteZero} on the {scale} scale."));
+        }
         return Scales.ToDictionary(target => target, target => target == scale ? value : Round(FromKelvin(kelvin, target)));
     }
 

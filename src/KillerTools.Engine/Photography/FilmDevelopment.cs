@@ -20,6 +20,9 @@ public static class FilmDevelopment
     {
         var film = Films.FirstOrDefault(item => item.Name == filmName) ?? throw new KeyNotFoundException("Unknown film or developer");
         var developer = Developers.FirstOrDefault(item => item.Id == developerId) ?? throw new KeyNotFoundException("Unknown film or developer");
+        // Only film for a color process names one.
+        if (film.Process is null && developer.Id is "c41" or "e6")
+            throw new InvalidOperationException($"{film.Name} is black and white film, and {developer.Name} is for color film. Choose a black and white developer.");
         var index = dilutionIndex ?? developer.DefaultDilution;
         if (index < 0 || index >= developer.Dilutions.Length) throw new ArgumentOutOfRangeException(nameof(dilutionIndex), "Invalid dilution index");
         var dilution = developer.Dilutions[index];
@@ -35,8 +38,8 @@ public static class FilmDevelopment
 
     private static string FormatTime(double seconds)
     {
-        var minutes = (int)System.Math.Floor(seconds / 60);
-        var remaining = JsRound(seconds % 60);
+        // Rounded before it is split, so 119.7 seconds is 2m and not 1m 60s.
+        var (minutes, remaining) = System.Math.DivRem(JsRound(seconds), 60);
         if (minutes == 0) return $"{remaining}s";
         return remaining == 0 ? $"{minutes}m" : $"{minutes}m {remaining}s";
     }

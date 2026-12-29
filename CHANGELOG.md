@@ -17,19 +17,24 @@
 - SPF and DMARC records are always valid. SPF takes service names such as Microsoft 365, and anything that would break a record is refused.
 - The PDF signature check says that an unsigned PDF has no signatures instead of failing.
 - Case conversions keep digits, so `v2` stays `v2`.
-- Temperatures are rounded instead of cut off, so 100 °C is 212 °F and not 211.99.
+- Temperatures are rounded instead of cut off, so 100 °C is 212 °F and not 211.99, and anything below absolute zero is refused.
+- Colors written as hex keep their exact transparency, so `#11223344` stays `#11223344`.
 - Number bases up to 36 take capital letters, such as FF, and Roman numerals take small ones.
 - The film reciprocity calculator never shortens an exposure under one second.
+- The film development calculator refuses black and white film in a C-41 or E-6 developer, and shows 2m instead of 1m 60s.
 - HTML entities are decoded once, and all of them, such as `&eacute;` and `&#8364;`.
 - CVE searches show the newest entries first, and older CVEs have their severity.
 - Domain lookup says when a domain isn't registered, and DNS answers name their record type.
 - User agents of curl, Wget, PowerShell and Python are recognized.
 - The script list tries again when GitHub doesn't answer, and is kept for ten minutes.
 - Password strength never calls a well-known password such as P@ssw0rd123! strong.
+- ULIDs made together sort in the order they were made.
+- bcrypt warns when a value is longer than the 72 bytes it reads.
 - Markdown to HTML turns tables and struck-through text into HTML.
 - JSON to CSV keeps nested objects as JSON.
 - Text comparison shows removed lines before added ones, an emoji counts as one character, and the NATO alphabet spells out digits.
 - Meta tags name the field they don't know and list the ones they take.
+- Meta tags write article, book, profile, music and video fields under their own names, such as `article:author` and not `og:article:author`.
 - Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named. A reply or bounce address on another domain is pointed out.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
@@ -40,6 +45,7 @@
 - Converting TOML to JSON or YAML writes dates and times as TOML has them, keeping the offset and fractional seconds, instead of a list of internal date fields.
 - SQL formatting refuses SQL that is nested too deeply instead of crashing, and long statements no longer run into its memory limit.
 - YAML output keeps Windows and other less common line breaks inside text values and keys, and keys such as `a *b` read back correctly. YAML formatting takes indent sizes 2 to 9, because 1 and 10 always failed.
+- YAML output quotes text such as `NO`, `yes` and `on`, which older YAML readers take for true or false.
 - PDF signature inspection reports a missing file as not found instead of over the size limit.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
 - QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded. The browser build checks the clock itself, because its timer cannot fire while the reader is busy.
