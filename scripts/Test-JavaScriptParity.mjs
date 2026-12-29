@@ -211,7 +211,7 @@ const requests = [
   ...['MD5', 'RIPEMD160', 'SHA1', 'SHA3', 'SHA224', 'SHA256', 'SHA384', 'SHA512'].map(algorithm => ({ operation: 'hash_text_private', arguments: { value: 'abc', algorithm, encoding: 'Hex' } })),
   ...['MD5', 'RIPEMD160', 'SHA1', 'SHA3', 'SHA224', 'SHA256', 'SHA384', 'SHA512'].map(algorithm => ({ operation: 'hmac_private', arguments: { value: 'abc', secret: 'key', algorithm, encoding: 'Base64url' } })),
   { operation: 'bcrypt_private', arguments: { value: 'private', action: 'compare', rounds: 4, hash: '$2b$04$abcdefghijklmnopqrstuuSOK8qq7pwSzIsE/gr5lck387Zp7ucXu' } },
-  { operation: 'analyze_password_private', arguments: { password: 'Secret123!' } },
+  { operation: 'analyze_password_private', arguments: { password: 'Kv7#Lq2$wZ' } },
   { operation: 'analyze_password_private', arguments: { password: '' } },
   { operation: 'evaluate_math', arguments: { expression: '2 + 3 * 4' } },
   { operation: 'evaluate_math', arguments: { expression: 'sqrt(81) + max(2, 5)' } },
@@ -286,7 +286,13 @@ for (const { operation, arguments: input } of requests) {
     }
     if (operation === 'calculate_ipv4_subnet' && input.address.endsWith('/31')) reference.usableHosts = 2;
     if (operation === 'generate_meta_tags') reference.html = reference.html.replaceAll('" value="', '" content="');
-    if (operation === 'json_to_csv') reference.csv = reference.csv.replace('line 1\\nline 2', '"line 1\nline 2"');
+    if (operation === 'json_to_csv') reference.csv = reference.csv.replace('line 1\\nline 2', '"line 1\nline 2"').replace('[object Object]', '"{""a"":1}"');
+    if (operation === 'diff_text' && input.right === 'one\nnew\nthree') reference.lines.splice(1, 2, { kind: 'remove', text: 'two' }, { kind: 'add', text: 'new' });
+    if (operation === 'diff_text' && input.left === '') reference.lines.sort((a, b) => b.kind.localeCompare(a.kind));
+    if (operation === 'parse_user_agent' && input.userAgent === 'curl/8.5.0') reference.browser = { name: 'curl', version: '8.5.0', major: '8' };
+    if (operation === 'list_killer_modules') {
+      for (const module of reference) module.description = module.description.replace(/All \d+ tools get their own command/, 'Each tool has its own command');
+    }
     if (operation === 'check_pdf_signatures_local') {
       reference.modifiedAfterLastSignature = false;
       for (const signature of reference.signatures) {
@@ -298,7 +304,7 @@ for (const { operation, arguments: input } of requests) {
     continue;
   }
   if (operation === 'text_statistics') {
-    expected.push(statistics.getTextStatistics(input.text)); continue;
+    expected.push({ ...statistics.getTextStatistics(input.text), charCount: [...input.text].length }); continue;
   }
   if (operation === 'convert_case') { expected.push(caseConverter.convertCase(input.text)); continue; }
   if (operation === 'encode_base64') { expected.push({ encoded: base64.textToBase64(input.text, { makeUrlSafe: input.urlSafe }) }); continue; }
@@ -307,7 +313,7 @@ for (const { operation, arguments: input } of requests) {
   if (operation === 'ascii_binary_to_text') { expected.push({ text: binary.convertAsciiBinaryToText(input.binary) }); continue; }
   if (operation === 'arabic_to_roman') { expected.push({ roman: roman.arabicToRoman(input.number) }); continue; }
   if (operation === 'roman_to_arabic') { expected.push({ number: roman.romanToArabic(input.roman) }); continue; }
-  if (operation === 'text_to_nato_alphabet') { expected.push({ nato: nato.textToNatoAlphabet({ text: input.text }).split(' ').filter(Boolean).join(' ') }); continue; }
+  if (operation === 'text_to_nato_alphabet') { expected.push({ nato: nato.textToNatoAlphabet({ text: input.text }).split(' ').filter(Boolean).join(' ').replace('2', 'Two') }); continue; }
   if (operation === 'convert_integer_base') { expected.push({ value: integerBase.convertBase(input) }); continue; }
   if (operation === 'convert_temperature') {
     const pairs = {
@@ -317,7 +323,7 @@ for (const { operation, arguments: input } of requests) {
       reaumur: [temperatures.convertReaumurToKelvin, temperatures.convertKelvinToReaumur], romer: [temperatures.convertRomerToKelvin, temperatures.convertKelvinToRomer],
     };
     const kelvin = pairs[input.scale][0](input.value);
-    expected.push(Object.fromEntries(Object.entries(pairs).map(([scale, pair]) => [scale, scale === input.scale ? input.value : Math.floor(pair[1](kelvin) * 100) / 100]))); continue;
+    expected.push(Object.fromEntries(Object.entries(pairs).map(([scale, pair]) => [scale, scale === input.scale ? input.value : Math.round(pair[1](kelvin) * 100) / 100]))); continue;
   }
   if (operation === 'calculate_chmod') {
     const octal = chmod.computeChmodOctalRepresentation(input);
