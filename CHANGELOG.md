@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- SPF and DMARC records are always valid. SPF takes service names such as Microsoft 365, and anything that would break a record is refused.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
 - Corrected registry paths, defaults and recommended values in the Group Policy table, and names in the license and bounce code tables, and removed entries that were listed twice or don't exist.

@@ -59,6 +59,8 @@ var checks = new (string Name, Action Run)[]
     ("GIF search", CheckGifSearch),
     ("cron descriptions", CheckCronDescriptions),
     ("email records", CheckEmailRecords),
+    ("SPF records are always valid", UtilityAnswerChecks.SpfIsAlwaysValid),
+    ("DMARC records are always valid", UtilityAnswerChecks.DmarcIsAlwaysValid),
     ("email headers", CheckEmailHeaders),
     ("safe regular expressions", CheckSafeRegex),
     ("HTTP status lookup", CheckHttpStatusLookup),

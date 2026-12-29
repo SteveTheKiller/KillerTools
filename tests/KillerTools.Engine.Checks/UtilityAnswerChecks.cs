@@ -1,0 +1,48 @@
+using KillerTools.Engine.Network;
+
+// Answers that looked right and weren't, one check for each.
+internal static class UtilityAnswerChecks
+{
+    public static void SpfIsAlwaysValid()
+    {
+        // The name people use for a mail service becomes that service's own include.
+        Equal("v=spf1 include:spf.protection.outlook.com include:_spf.google.com ip4:203.0.113.45 -all",
+            EmailRecords.BuildSpf(["microsoft365", "Google Workspace", "include:_spf.google.com"], ["203.0.113.45"], "-all"));
+        Equal("v=spf1 a mx:mail.example.com mx/24 exists:%{i}.spf.example.com include:example.com ip6:2001:db8::1 ~all",
+            EmailRecords.BuildSpf(["a", "mx:mail.example.com", "mx/24", "exists:%{i}.spf.example.com", "include:example.com"], ["2001:db8::1"], "~all"));
+
+        foreach (var provider in new[] { "contoso", "", " ", "example.com", "include:", "include:not a domain", "include:-bad.example", "include:example", "-all", "all", "redirect=example.com", "a mx", "v=spf1", "mx:", "a/33", "include:example.com/24" })
+            Throws<FormatException>(() => EmailRecords.BuildSpf([provider], [], "-all"), provider);
+        foreach (var address in new[] { "", "1", "203.0.113", "203.0.113.256", "203.0.113.010", "203.0.113.0/33", "203.0.113.0/", "203.0.113.0/24/8", "2001:db8::/129", "[2001:db8::1]", "fe80::1%4", "example.com", "203.0.113.1 +all" })
+            Throws<FormatException>(() => EmailRecords.BuildSpf([], [address], "-all"), address);
+        foreach (var ending in new[] { "+all", "", "all", "-all +all" })
+            Throws<ArgumentException>(() => EmailRecords.BuildSpf([], [], ending), ending);
+
+        // A receiver gives up on a record at its eleventh DNS lookup.
+        EmailRecords.BuildSpf(Enumerable.Range(1, 10).Select(number => $"include:s{number}.example.com"), [], "-all");
+        Throws<FormatException>(() => EmailRecords.BuildSpf(Enumerable.Range(1, 11).Select(number => $"include:s{number}.example.com"), [], "-all"), "eleven lookups");
+    }
+
+    public static void DmarcIsAlwaysValid()
+    {
+        Equal("v=DMARC1; p=reject; rua=mailto:a@example.com,mailto:b@example.com!10m", EmailRecords.BuildDmarc("reject", "", 100, ["mailto:a@example.com", "b@example.com!10m"], [], "", ""));
+        foreach (var address in new[] { "reports", "a@b@example.com", "a@example.com; p=none", "a@example.com,b@example.com", "", "a@", "@example.com" })
+            Throws<FormatException>(() => EmailRecords.BuildDmarc("reject", "", 100, [address], [], "", ""), address);
+        Throws<ArgumentException>(() => EmailRecords.BuildDmarc("block", "", 100, [], [], "", ""), "policy");
+        Throws<ArgumentException>(() => EmailRecords.BuildDmarc("reject", "block", 100, [], [], "", ""), "subdomain policy");
+        Throws<ArgumentException>(() => EmailRecords.BuildDmarc("reject", "", 101, [], [], "", ""), "percentage");
+        Throws<ArgumentException>(() => EmailRecords.BuildDmarc("reject", "", 100, [], [], "x", ""), "alignment");
+    }
+
+    private static void Equal<T>(T expected, T actual)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new InvalidOperationException($"Expected {expected}, received {actual}.");
+    }
+
+    private static void Throws<T>(Action action, string input) where T : Exception
+    {
+        try { action(); }
+        catch (T) { return; }
+        throw new InvalidOperationException($"Expected {typeof(T).Name} for \"{input}\".");
+    }
+}
