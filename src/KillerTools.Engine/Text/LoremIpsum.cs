@@ -7,9 +7,9 @@ public static class LoremIpsum
 
     public static string Generate(int paragraphCount = 1, int sentencesPerParagraph = 3, int wordCount = 10, bool startWithLoremIpsum = true, bool asHtml = false)
     {
-        if (paragraphCount is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(paragraphCount));
-        if (sentencesPerParagraph is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(sentencesPerParagraph));
-        if (wordCount is < 1 or > 20) throw new ArgumentOutOfRangeException(nameof(wordCount));
+        if (paragraphCount is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(paragraphCount), "paragraphCount is the number of paragraphs, from 1 to 10.");
+        if (sentencesPerParagraph is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(sentencesPerParagraph), "sentencesPerParagraph is the number of sentences in each paragraph, from 1 to 10.");
+        if (wordCount is < 1 or > 20) throw new ArgumentOutOfRangeException(nameof(wordCount), "wordCount is the number of words in each sentence, from 1 to 20. For more text, ask for more sentences or paragraphs.");
 
         var paragraphs = Enumerable.Range(0, paragraphCount)
             .Select(_ => Enumerable.Range(0, sentencesPerParagraph).Select(_ => Sentence(wordCount)).ToArray())

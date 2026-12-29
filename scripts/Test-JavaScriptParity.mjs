@@ -286,6 +286,8 @@ for (const { operation, arguments: input } of requests) {
     }
     if (operation === 'calculate_ipv4_subnet' && input.address.endsWith('/31')) reference.usableHosts = 2;
     if (operation === 'generate_meta_tags') reference.html = reference.html.replaceAll('" value="', '" content="').replaceAll(/property="og:(article|book|profile|music|video):/g, 'property="$1:');
+    // The engine quotes a time, because YAML 1.1 readers take it for a number.
+    if (operation === 'convert_toml' && input.to === 'yaml') reference.text = reference.text.replace(/(?<=[:-] )\d\d:\d\d:\d\d(?:\.\d+)?$/gm, '"$&"');
     if (operation === 'json_to_csv') reference.csv = reference.csv.replace('line 1\\nline 2', '"line 1\nline 2"').replace('[object Object]', '"{""a"":1}"');
     if (operation === 'diff_text' && input.right === 'one\nnew\nthree') reference.lines.splice(1, 2, { kind: 'remove', text: 'two' }, { kind: 'add', text: 'new' });
     if (operation === 'diff_text' && input.left === '') reference.lines.sort((a, b) => b.kind.localeCompare(a.kind));

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Tomlyn;
 using Tomlyn.Model;
 using YamlDotNet.Core;
@@ -9,7 +10,7 @@ using YamlDotNet.Serialization.EventEmitters;
 
 namespace KillerTools.Engine.Documents;
 
-public static class StructuredTextConverter
+public static partial class StructuredTextConverter
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -35,8 +36,14 @@ public static class StructuredTextConverter
     private static readonly HashSet<string> Yaml11Words =
         new(["y", "n", "yes", "no", "on", "off", "true", "false", "null", "~"], StringComparer.OrdinalIgnoreCase);
 
-    // While YAML is formatted: the words above that had no quotes in it, which then get none.
-    // They are told apart by instance, because the same word can stand in the file both ways.
+    // They also count 12:30:45 in sixties, which makes it the number 45045.
+    [GeneratedRegex(@"^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ClockLike();
+
+    private static bool IsMisreadByYaml11(string text) => Yaml11Words.Contains(text) || ClockLike().IsMatch(text);
+
+    // While YAML is formatted: the text above that had no quotes in it, which then gets none.
+    // It is told apart by instance, because the same word can stand in the file both ways.
     [ThreadStatic] private static HashSet<object>? _bareWords;
 
     public static string JsonToYaml(string text) => ToYaml(StructuredJson.Parse(text));
@@ -142,7 +149,7 @@ public static class StructuredTextConverter
         {
             value = null;
             if (_bareWords is null || !reader.Accept<YamlDotNet.Core.Events.Scalar>(out var scalar) || scalar.Style != ScalarStyle.Plain || !scalar.Tag.IsEmpty
-                || !Yaml11Words.Contains(scalar.Value) || scalar.Value is "~" or "true" or "True" or "TRUE" or "false" or "False" or "FALSE" or "null" or "Null" or "NULL")
+                || !IsMisreadByYaml11(scalar.Value) || scalar.Value is "~" or "true" or "True" or "TRUE" or "false" or "False" or "FALSE" or "null" or "Null" or "NULL")
                 return false;
             reader.MoveNext();
             var word = new string(scalar.Value.AsSpan());
@@ -176,7 +183,7 @@ public static class StructuredTextConverter
         public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
         {
             if (eventInfo.Source.Value is string text && (text.IndexOfAny(LineBreaks) >= 0 || (_firstKey && IsMisreadAsKey(text))
-                || (Yaml11Words.Contains(text) && _bareWords?.Contains(text) != true)))
+                || (IsMisreadByYaml11(text) && _bareWords?.Contains(text) != true)))
                 eventInfo.Style = ScalarStyle.DoubleQuoted;
             _firstKey = false;
             base.Emit(eventInfo, emitter);

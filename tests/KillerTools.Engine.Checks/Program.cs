@@ -252,6 +252,18 @@ static void CheckLoremIpsum()
     Equal("Lorem ipsum dolor sit amet, consectetur adipiscing elit.", LoremIpsum.Generate(1, 1, 4));
     Equal("<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>", LoremIpsum.Generate(1, 1, 4, true, true));
     Throws<ArgumentOutOfRangeException>(() => LoremIpsum.Generate(11));
+    // The three limits are easy to take for the length of the whole text, so each refusal says what it counts.
+    foreach (var (words, refused) in new (string, Action)[]
+    {
+        ("wordCount is the number of words in each sentence, from 1 to 20.", () => LoremIpsum.Generate(wordCount: 25)),
+        ("sentencesPerParagraph is the number of sentences in each paragraph, from 1 to 10.", () => LoremIpsum.Generate(sentencesPerParagraph: 11)),
+        ("paragraphCount is the number of paragraphs, from 1 to 10.", () => LoremIpsum.Generate(0)),
+    })
+    {
+        var message = "";
+        try { refused(); } catch (ArgumentOutOfRangeException exception) { message = exception.Message; }
+        Equal(true, message.StartsWith(words, StringComparison.Ordinal));
+    }
 }
 
 static void CheckAsciiArt()
@@ -654,6 +666,19 @@ static void CheckYamlToml()
     Equal("\"off\": \"no\"\non:\n  push: yes\n  tags:\n    - \"y\"\n    - n\n",
         StructuredTextConverter.FormatYaml("on:\n  push: yes\n  tags: ['y', n]\n'off': \"no\"", 2, true));
     Equal("a: \"yes\"\nb: yes\n", StructuredTextConverter.FormatYaml("a: !!str yes\nb: yes"));
+
+    // The same readers count 12:30:45 in sixties and get 45045, so text that looks like a clock is quoted too.
+    foreach (var clock in new[] { "12:30:45", "12:30", "1:2:3", "07:32:00", "07:32:00.5", "-12:30", "+1:00", "22:22", "100:59", "00:11:22:33:44:55" })
+    {
+        Equal($"a: \"{clock}\"\n", StructuredTextConverter.JsonToYaml($"{{\"a\":\"{clock}\"}}"));
+        Equal($"a: \"{clock}\"\n", StructuredTextConverter.TomlToYaml($"a = \"{clock}\""));
+        Equal($"\"{clock}\":\n  - \"{clock}\"\n", StructuredTextConverter.JsonToYaml($"{{\"{clock}\":[\"{clock}\"]}}"));
+        Equal($"a: {clock}\nb: \"{clock}\"\n", StructuredTextConverter.FormatYaml($"a: {clock}\nb: '{clock}'"));
+        Equal($"{{\n  \"a\": \"{clock}\"\n}}", StructuredTextConverter.YamlToJson($"a: \"{clock}\""));
+    }
+    // These aren't read as numbers anywhere, so they stay plain.
+    foreach (var plain in new[] { "12:60", "8080:80", "12:30:45 PM", "at 12:30", "aa:bb:cc", "1.5:30", "2026-03-01T12:30:45Z", "2001:db8::1" })
+        Equal($"a: {plain}\n",StructuredTextConverter.JsonToYaml($"{{\"a\":\"{plain}\"}}"));
 }
 
 static void CheckTomlDates()
@@ -673,7 +698,8 @@ static void CheckTomlDates()
     })
     {
         Equal($"{{\n  \"d\": \"{expected}\"\n}}", StructuredTextConverter.TomlToJson($"d = {written}"));
-        Equal($"d: {expected}\n", StructuredTextConverter.TomlToYaml($"d = {written}"));
+        // YAML has no time without a date, so a time is quoted like any other text that looks like a clock.
+        Equal(expected.Contains('-') ? $"d: {expected}\n" : $"d: \"{expected}\"\n", StructuredTextConverter.TomlToYaml($"d = {written}"));
     }
 
     const string nested = """
@@ -686,7 +712,7 @@ static void CheckTomlDates()
         """;
     Equal("{\"days\":[\"1979-05-27\",[\"07:32:00\"]],\"span\":{\"start\":\"1979-05-27T07:32:00\",\"zone\":{\"at\":\"1979-05-27T00:32:00-07:00\"}},\"table\":{\"day\":\"1979-05-27\"},\"entries\":[{\"at\":\"07:32:00.5\"}]}",
         System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.TomlToJson(nested))!.ToJsonString(new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-    Equal("days:\n  - 1979-05-27\n  - - 07:32:00\nspan:\n  start: 1979-05-27T07:32:00\n  zone:\n    at: 1979-05-27T00:32:00-07:00\ntable:\n  day: 1979-05-27\nentries:\n  - at: 07:32:00.5\n",
+    Equal("days:\n  - 1979-05-27\n  - - \"07:32:00\"\nspan:\n  start: 1979-05-27T07:32:00\n  zone:\n    at: 1979-05-27T00:32:00-07:00\ntable:\n  day: 1979-05-27\nentries:\n  - at: \"07:32:00.5\"\n",
         StructuredTextConverter.TomlToYaml(nested));
 }
 

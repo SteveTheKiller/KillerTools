@@ -45,7 +45,8 @@
 - Converting TOML to JSON or YAML writes dates and times as TOML has them, keeping the offset and fractional seconds, instead of a list of internal date fields.
 - SQL formatting refuses SQL that is nested too deeply instead of crashing, and long statements no longer run into its memory limit.
 - YAML output keeps Windows and other less common line breaks inside text values and keys, and keys such as `a *b` read back correctly. YAML formatting takes indent sizes 2 to 9, because 1 and 10 always failed.
-- YAML output quotes text such as `NO`, `yes` and `on`, which older YAML readers take for true or false.
+- YAML output quotes text such as `NO`, `yes` and `12:30:45`, which older YAML readers take for true, false or a number.
+- Lorem Ipsum says that its limit of 20 words is for each sentence, not for the whole text.
 - PDF signature inspection reports a missing file as not found instead of over the size limit.
 - Removed the ASP.NET Core runtime requirement from user agent parsing.
 - QR reading can be cancelled and stops after two seconds on an image it cannot read, instead of running unbounded. The browser build checks the clock itself, because its timer cannot fire while the reader is busy.
