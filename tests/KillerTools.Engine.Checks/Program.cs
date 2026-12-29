@@ -450,7 +450,7 @@ static void CheckCaseConversions()
 
 static void CheckGroupPolicyLookup()
 {
-    Equal(433, GroupPolicyLookup.Count);
+    Equal(434, GroupPolicyLookup.Count);
     var policies = GroupPolicyLookup.Search("", int.MaxValue);
     Equal("", string.Join(", ", policies.Where(policy => !policy.Registry.StartsWith("N/A", StringComparison.OrdinalIgnoreCase)).GroupBy(policy => policy.Registry, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key)));
 
