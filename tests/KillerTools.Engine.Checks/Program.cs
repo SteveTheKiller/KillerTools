@@ -1220,16 +1220,56 @@ static void CheckFilmReciprocity()
 static void CheckFilmDevelopment()
 {
     Equal(10, FilmDevelopment.Developers.Count);
-    Equal(74, FilmDevelopment.Films.Count);
+    Equal(58, FilmDevelopment.Films.Count);
     Equal("D-76", FilmDevelopment.Developers.Single(item => item.Id == "d76").Name);
     var result = FilmDevelopment.Calculate("Ilford HP5 Plus", "d76");
-    Equal(390d, result.BaseSeconds);
-    Equal(390d, result.FinalSeconds);
-    Equal("6m 30s", result.DisplayTime);
+    Equal(450d, result.BaseSeconds);
+    Equal(450d, result.FinalSeconds);
+    Equal("7m 30s", result.DisplayTime);
     Equal(500d, result.DevMl);
     Equal(0d, result.WaterMl);
     Equal("bw", result.Process);
+    Equal("Ilford HP5 Plus technical information, November 2018", result.Source);
+    Equal(0, result.Warnings.Length);
     Throws<KeyNotFoundException>(() => FilmDevelopment.Calculate("Unknown", "d76"));
+
+    // Typed from the makers' data sheets, in minutes. Each dilution has its own time.
+    foreach (var (film, developer, dilution, minutes) in new[]
+    {
+        ("Ilford HP5 Plus", "d76", 1, 11), ("Ilford HP5 Plus", "rodinal", 0, 6), ("Ilford HP5 Plus", "rodinal", 1, 11), ("Ilford HP5 Plus", "hc110", 2, 2.5),
+        ("Ilford FP4 Plus", "microphen", 2, 14), ("Ilford Delta 3200", "ddx", 0, 9.5), ("Kodak Tri-X 400", "d76", 0, 6.75), ("Kodak Tri-X 400", "d76", 1, 9.75),
+        ("Kodak Tri-X 400", "hc110", 0, 3.75), ("Kodak T-MAX P3200", "xtol", 1, 18.5), ("Fujifilm Neopan Acros II", "d76", 1, 10.5), ("Fujifilm Neopan 1600", "microphen", 0, 3.25),
+        ("Rollei RPX 25", "d76", 1, 8), ("Fomapan 100", "d76", 0, 6.5), ("Kodak Portra 400", "c41", 0, 3.25), ("Kodak Ektachrome E100", "e6", 0, 6),
+    })
+        Equal(minutes * 60, FilmDevelopment.Calculate(film, developer, dilution).BaseSeconds);
+
+    // A dilution without a time says so, names the ones that have one, and still takes a time of its own.
+    static string Refusal(string film, string developer, int? dilution = null)
+    {
+        try { FilmDevelopment.Calculate(film, developer, dilution); return ""; }
+        catch (InvalidOperationException exception) { return exception.Message; }
+    }
+    Equal("No data sheet has a time for Ilford HP5 Plus in HC-110, Dil. H (1+63). There is a time for Dil. B (1+31) and Dil. A (1+15). A base development time is required for this combination.", Refusal("Ilford HP5 Plus", "hc110", 1));
+    Equal("No data sheet has a time for Rollei RPX 25 in D-76, Stock. There is a time for 1+1. A base development time is required for this combination.", Refusal("Rollei RPX 25", "d76"));
+    Equal("No data sheet has a time for Adox HR-50 in D-76, Stock. The maker of Adox HR-50 advises against D-76. A base development time is required for this combination.", Refusal("Adox HR-50", "d76"));
+    var own = FilmDevelopment.Calculate("Ilford HP5 Plus", "hc110", 1, baseSeconds: 600);
+    Equal(600d, own.FinalSeconds);
+    Equal(null, own.Source);
+
+    // The makers warn about short times in a tank. Color processes have short times of their own.
+    Equal("Development times under 5 minutes can be uneven.", FilmDevelopment.Calculate("Kodak Tri-X 400", "hc110").Warnings.Single());
+    Equal(0, FilmDevelopment.Calculate("Ilford HP5 Plus", "hc110").Warnings.Length);
+    Equal(1, FilmDevelopment.Calculate("Ilford HP5 Plus", "hc110", temperatureC: 21).Warnings.Length);
+    Equal(0, FilmDevelopment.Calculate("Kodak Portra 400", "c41").Warnings.Length);
+    Equal("The maker of Adox HR-50 advises against D-76.", FilmDevelopment.Calculate("Adox HR-50", "d76", baseSeconds: 600).Warnings.Single());
+    Equal("Rodinal leaflet 1106, a&o imaging solutions", FilmDevelopment.Calculate("Fujifilm Neopan 400", "rodinal").Source);
+
+    foreach (var film in FilmDevelopment.Films)
+    {
+        Equal(true, film.Source.Length > 0 && film.Times.Values.Any(times => times.Any(seconds => seconds is not null)));
+        foreach (var (developer, times) in film.Times)
+            Equal(FilmDevelopment.Developers.Single(item => item.Id == developer).Dilutions.Length, times.Length);
+    }
 
     foreach (var (seconds, shown) in new[] { (29.4, "29s"), (59.4, "59s"), (59.5, "1m"), (60d, "1m"), (119.4, "1m 59s"), (119.7, "2m"), (390d, "6m 30s"), (3599.6, "60m") })
         Equal(shown, FilmDevelopment.Calculate("Ilford HP5 Plus", "d76", baseSeconds: seconds).DisplayTime);

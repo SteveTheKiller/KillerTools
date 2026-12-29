@@ -186,7 +186,7 @@ static object DevelopmentResult(JsonElement arguments)
         arguments.TryGetProperty("temperatureC", out var temperature) ? temperature.GetDouble() : null,
         arguments.TryGetProperty("pushPullStops", out var stops) ? stops.GetDouble() : 0,
         arguments.TryGetProperty("tankMl", out var tank) ? tank.GetDouble() : 500);
-    return new { baseSeconds = value.BaseSeconds, temperatureAdjustedSeconds = value.TemperatureAdjustedSeconds, finalSeconds = value.FinalSeconds, displayTime = value.DisplayTime, dilution = value.Dilution, devMl = value.DevMl, waterMl = value.WaterMl, process = value.Process };
+    return new { baseSeconds = value.BaseSeconds, temperatureAdjustedSeconds = value.TemperatureAdjustedSeconds, finalSeconds = value.FinalSeconds, displayTime = value.DisplayTime, dilution = value.Dilution, devMl = value.DevMl, waterMl = value.WaterMl, process = value.Process, source = value.Source, warnings = value.Warnings };
 }
 
 static object EncodedFileResult(JsonElement arguments)

@@ -4,9 +4,12 @@ namespace KillerTools.Engine.Photography;
 
 public sealed record FilmDeveloperDilution(string Label, int DevParts, int WaterParts);
 public sealed record FilmDeveloper(string Id, string Name, FilmDeveloperDilution[] Dilutions, int DefaultDilution);
-public sealed record DevelopmentFilm(string Name, int IsoBase, Dictionary<string, double?> Times, double? BaseTemp, string? Process);
+/// <summary>A film with the times of its maker's data sheet, in seconds, one for each dilution of a developer in its order.</summary>
+public sealed record DevelopmentFilm(string Name, int IsoBase, string Source, Dictionary<string, double?[]> Times, double? BaseTemp, string? Process,
+    Dictionary<string, string>? OtherSources = null, Dictionary<string, double[]?[]>? Ranges = null, string[]? NotRecommended = null);
 internal sealed record FilmDevelopmentCatalog(FilmDeveloper[] Developers, DevelopmentFilm[] FilmStocks);
-public readonly record struct FilmDevelopmentResult(double BaseSeconds, double TemperatureAdjustedSeconds, double FinalSeconds, string DisplayTime, string Dilution, double DevMl, double WaterMl, string Process);
+/// <summary><paramref name="Source"/> is the data sheet of the time, or null when the caller gave the time.</summary>
+public readonly record struct FilmDevelopmentResult(double BaseSeconds, double TemperatureAdjustedSeconds, double FinalSeconds, string DisplayTime, string Dilution, double DevMl, double WaterMl, string Process, string? Source, string[] Warnings);
 
 public static class FilmDevelopment
 {
@@ -26,14 +29,32 @@ public static class FilmDevelopment
         var index = dilutionIndex ?? developer.DefaultDilution;
         if (index < 0 || index >= developer.Dilutions.Length) throw new ArgumentOutOfRangeException(nameof(dilutionIndex), "Invalid dilution index");
         var dilution = developer.Dilutions[index];
-        var baseTime = baseSeconds ?? film.Times.GetValueOrDefault(developerId) ?? throw new InvalidOperationException("A base development time is required for this combination");
+        string[] advice = film.NotRecommended?.Contains(developerId) == true ? [$"The maker of {film.Name} advises against {developer.Name}."] : [];
+        var times = film.Times.GetValueOrDefault(developerId);
+        var baseTime = baseSeconds ?? times?[index] ?? throw new InvalidOperationException(NoTime(film, developer, dilution, times, advice));
         var baseTemperature = film.BaseTemp ?? 20;
         var temperatureAdjusted = baseTime * System.Math.Pow(2, (baseTemperature - (temperatureC ?? baseTemperature)) / 10);
         var final = temperatureAdjusted * System.Math.Pow(1.4, pushPullStops);
         var developerMl = dilution.WaterParts == 0
             ? tankMl
             : JsRound(tankMl * dilution.DevParts / (dilution.DevParts + dilution.WaterParts));
-        return new(baseTime, temperatureAdjusted, final, FormatTime(final), dilution.Label, developerMl, dilution.WaterParts == 0 ? 0 : tankMl - developerMl, film.Process ?? "bw");
+        var source = baseSeconds is null ? film.OtherSources?.GetValueOrDefault(developerId) ?? film.Source : null;
+        // Kodak and Ilford warn about short times for black and white film. Color processes have short times of their own.
+        string[] warnings = film.Process is null && final < 300 ? [.. advice, "Development times under 5 minutes can be uneven."] : advice;
+        return new(baseTime, temperatureAdjusted, final, FormatTime(final), dilution.Label, developerMl, dilution.WaterParts == 0 ? 0 : tankMl - developerMl, film.Process ?? "bw", source, warnings);
+    }
+
+    private static string NoTime(DevelopmentFilm film, FilmDeveloper developer, FilmDeveloperDilution dilution, double?[]? times, string[] advice)
+    {
+        var others = developer.Dilutions.Where((_, index) => times?[index] is not null).Select(item => item.Label).ToArray();
+        string[] sentences =
+        [
+            $"No data sheet has a time for {film.Name} in {developer.Name}, {dilution.Label}.",
+            .. advice,
+            .. others.Length > 0 ? [$"There is a time for {string.Join(" and ", others)}."] : Array.Empty<string>(),
+            "A base development time is required for this combination.",
+        ];
+        return string.Join(' ', sentences);
     }
 
     private static string FormatTime(double seconds)
