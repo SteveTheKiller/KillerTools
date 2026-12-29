@@ -2,6 +2,7 @@ using KillerTools.Engine.Documents;
 using KillerTools.Engine.Math;
 using KillerTools.Engine.Network;
 using KillerTools.Engine.Numbers;
+using KillerTools.Engine.Photography;
 using KillerTools.Engine.Text;
 
 // Answers that looked right and weren't, one check for each.
@@ -102,6 +103,24 @@ internal static class UtilityAnswerChecks
         Equal("2024-report", Case("Paramcase", "2024 report"));
         // Vowel signs belong to their letter.
         Equal("हिन्दी_पाठ", Case("Snakecase", "हिन्दी पाठ"));
+    }
+
+    public static void ExposureIsNeverShortened()
+    {
+        foreach (var film in FilmReciprocity.List())
+            foreach (var seconds in new[] { 0.001, 0.5, 0.999, 1, 1.5, 30, 600 })
+            {
+                var result = FilmReciprocity.Calculate(film.Id, seconds);
+                Equal(true, result.AdjustedSeconds >= seconds && result.ExtraStops >= 0);
+                Equal(result.AdjustedSeconds == seconds, result.NoFailure);
+            }
+    }
+
+    public static void EntitiesAreDecodedOnce()
+    {
+        Equal("<div>Tom & Jerry's \"Café\"</div>", HtmlEntities.Unescape("&lt;div&gt;Tom &amp; Jerry&#39;s &quot;Caf&eacute;&quot;&lt;/div&gt;"));
+        Equal("&lt;", HtmlEntities.Unescape("&amp;lt;"));
+        Equal("€ € © 'x' &unknown; a & b", HtmlEntities.Unescape("&#8364; &#x20AC; &copy; &apos;x&apos; &unknown; a & b"));
     }
 
     private static void Equal<T>(T expected, T actual)

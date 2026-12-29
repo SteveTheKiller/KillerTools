@@ -17,7 +17,8 @@ public static class FilmReciprocity
     public static ReciprocityResult Calculate(string filmStockId, double meteredSeconds)
     {
         var stock = Stocks.Value.FirstOrDefault(item => item.Id == filmStockId) ?? throw new KeyNotFoundException("Unknown film stock");
-        var noFailure = stock.NoFailureUpTo is not null && meteredSeconds <= stock.NoFailureUpTo;
+        // The formula only holds above one second. Below it, it would shorten the exposure.
+        var noFailure = meteredSeconds <= System.Math.Max(stock.NoFailureUpTo ?? 1, 1);
         var adjustedSeconds = noFailure ? meteredSeconds : System.Math.Pow(meteredSeconds, stock.Exponent);
         var extraStops = noFailure ? 0 : System.Math.Log2(adjustedSeconds / meteredSeconds);
         return new(adjustedSeconds, extraStops, noFailure);

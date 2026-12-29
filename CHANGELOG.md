@@ -19,6 +19,8 @@
 - Case conversions keep digits, so `v2` stays `v2`.
 - Temperatures are rounded instead of cut off, so 100 °C is 212 °F and not 211.99.
 - Number bases up to 36 take capital letters, such as FF, and Roman numerals take small ones.
+- The film reciprocity calculator never shortens an exposure under one second.
+- HTML entities are decoded once, and all of them, such as `&eacute;` and `&#8364;`.
 - Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named. A reply or bounce address on another domain is pointed out.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.

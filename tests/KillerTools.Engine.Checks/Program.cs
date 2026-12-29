@@ -89,6 +89,8 @@ var checks = new (string Name, Action Run)[]
     ("BIP39", CheckBip39),
     ("bounded math", CheckBoundedMath),
     ("film reciprocity", CheckFilmReciprocity),
+    ("an exposure is never shortened", UtilityAnswerChecks.ExposureIsNeverShortened),
+    ("HTML entities are decoded once", UtilityAnswerChecks.EntitiesAreDecodedOnce),
     ("film development", CheckFilmDevelopment),
 };
 
