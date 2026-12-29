@@ -45,6 +45,7 @@ var checks = new (string Name, Action Run)[]
     ("IP network calculations", CheckNetworkCalculations),
     ("DNS lookup", CheckDnsLookup),
     ("DNS propagation", CheckDnsPropagation),
+    ("IP address lookup", CheckIpAddressLookup),
     ("RDAP lookup", CheckRdapLookup),
     ("CVE lookup", CheckCveLookup),
     ("the newest CVEs come first", UtilityAnswerChecks.NewestCvesComeFirst),
@@ -959,6 +960,74 @@ static void CheckDnsLookup()
     Equal(1, DomainDnsLookup.LookupAsync("example.xn--p1ai", "A", client).GetAwaiter().GetResult().Answers.Count);
 }
 
+static void CheckIpAddressLookup()
+{
+    const string bootstrap4 = """{"services":[[["8.0.0.0/8","193.0.0.0/8"],["http://rdap.arin.net/registry/","https://rdap.arin.net/registry/"]],[["1.0.0.0/8"],["https://rdap.apnic.net/"]],[["193.0.0.0/16"],["https://rdap.db.ripe.net/"]],[["177.0.0.0/8"],["https://rdap.lacnic.net/rdap/"]]]}""";
+    const string bootstrap6 = """{"services":[[["2001:4800::/23"],["https://rdap.arin.net/registry/"]]]}""";
+    const string google = """
+        {"name":"GOGL","startAddress":"8.8.8.0","endAddress":"8.8.8.255","cidr0_cidrs":[{"v4prefix":"8.8.8.0","length":24}],"events":[{"eventAction":"last changed","eventDate":"2023-12-28T17:24:56-05:00"},{"eventAction":"registration","eventDate":"2023-12-28T17:24:56-05:00"}],
+        "entities":[{"roles":["registrant"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Google LLC"],["adr",{"label":"1600 Amphitheatre Parkway\nMountain View\nCA\n94043\nUnited States"},"text",["","","","","","",""]],["kind",{},"text","org"]]],
+        "entities":[{"roles":["abuse"],"vcardArray":["vcard",[["fn",{},"text","Abuse"],["kind",{},"text","group"],["email",{},"text","network-abuse@google.com"]]]}]}]}
+        """;
+    // RIPE lists the account that maintains the record as a registrant and an individual, and its text has the owner.
+    const string cable = """
+        {"name":"CUSTOMERS-12","country":"DE","startAddress":"193.0.0.0","endAddress":"193.0.7.255","remarks":[{"title":"Truncated","type":"object truncated due to server policy","description":["Some of the data in this object has been removed."]},{"description":["Example Broadband Customer 12"]}],
+        "entities":[{"roles":["registrant"],"vcardArray":["vcard",[["fn",{},"text","MNT-EXAMPLE"],["kind",{},"text","individual"]]]}]}
+        """;
+
+    static IpAddressOwner Look(string address, Dictionary<string, (int Status, string Text)> answers, List<string>? asked = null)
+    {
+        using var client = new HttpClient(new ScriptedHandler(answers, asked ?? []));
+        return IpAddressLookup.LookupAsync(address, client).GetAwaiter().GetResult();
+    }
+    Dictionary<string, (int Status, string Text)> Servers(params (string Address, int Status, string Text)[] more) => more
+        .Append(("https://data.iana.org/rdap/ipv4.json", 200, bootstrap4)).Append(("https://data.iana.org/rdap/ipv6.json", 200, bootstrap6))
+        .ToDictionary(item => item.Item1, item => (item.Item2, item.Item3));
+
+    var owner = Look(" 8.8.8.8 ", Servers(("https://rdap.arin.net/registry/ip/8.8.8.8", 200, google)));
+    Equal(new IpAddressOwner("8.8.8.8", null, "Google LLC", "GOGL", "8.8.8.0/24", "United States", "ARIN", "2023-12-28", "2023-12-28", "network-abuse@google.com"), owner);
+
+    // The longest matching block names the registry, and without block sizes the range is written out.
+    owner = Look("193.0.6.139", Servers(("https://rdap.db.ripe.net/ip/193.0.6.139", 200, cable)));
+    Equal(new IpAddressOwner("193.0.6.139", null, "Example Broadband Customer 12", "CUSTOMERS-12", "193.0.0.0 - 193.0.7.255", "DE", "RIPE NCC", null, null, null), owner);
+
+    // LACNIC writes the block size as text. An IPv6 address is asked for in its short form.
+    Equal("177.10.8.0/21", Look("177.10.10.10", Servers(("https://rdap.lacnic.net/rdap/ip/177.10.10.10", 200, """{"cidr0_cidrs":[{"length":"21","v4prefix":"177.10.8.0"}]}"""))).Range);
+    Equal("ARIN", Look("2001:4860:4860:0:0:0:0:8888", Servers(("https://rdap.arin.net/registry/ip/2001:4860:4860::8888", 200, "{}"))).Registry);
+
+    // A registry sends on addresses that moved, but only to another registry.
+    Equal("APNIC", Look("8.1.1.1", Servers(("https://rdap.arin.net/registry/ip/8.1.1.1", 302, "https://rdap.apnic.net/ip/8.1.1.1"), ("https://rdap.apnic.net/ip/8.1.1.1", 200, "{}"))).Registry);
+    Equal("NIC.br", Look("177.1.1.1", Servers(("https://rdap.lacnic.net/rdap/ip/177.1.1.1", 302, "https://rdap.registro.br/ip/177.1.1.1"), ("https://rdap.registro.br/ip/177.1.1.1", 200, "{}"))).Registry);
+    Equal("KRNIC", Look("1.1.1.1", Servers(("https://rdap.apnic.net/ip/1.1.1.1", 302, "https://krnic.rdap.apnic.net/ip/1.1.1.1"), ("https://krnic.rdap.apnic.net/ip/1.1.1.1", 200, "{}"))).Registry);
+    foreach (var target in new[] { "https://example.net/ip/8.1.1.1", "https://evilrdap.apnic.net/ip/8.1.1.1","http://rdap.apnic.net/ip/8.1.1.1", "https://rdap.arin.net/registry/ip/8.1.1.1" })
+        Throws<HttpRequestException>(() => Look("8.1.1.1", Servers(("https://rdap.arin.net/registry/ip/8.1.1.1", 302, target))));
+    Throws<KeyNotFoundException>(() => Look("8.1.1.1", Servers(("https://rdap.arin.net/registry/ip/8.1.1.1", 404, ""))));
+    Throws<InvalidOperationException>(() => Look("9.9.9.9", Servers()));
+
+    // Addresses without an owner are explained without asking anyone.
+    foreach (var (address, kind) in new[]
+    {
+        ("10.1.2.3", "private"), ("172.31.255.255", "private"), ("192.168.1.1", "private"), ("fd12::1", "private"), ("100.64.0.1", "shared"), ("127.0.0.1", "loopback"), ("::1", "loopback"),
+        ("169.254.1.1", "link-local"), ("fe80::1", "link-local"), ("192.0.2.1", "documentation"), ("203.0.113.9", "documentation"), ("2001:db8::1", "documentation"), ("198.19.0.1", "testing"),
+        ("224.0.0.251", "multicast"), ("ff02::1", "multicast"), ("0.0.0.0", "reserved"), ("255.255.255.255", "reserved"), ("::", "reserved"), ("4000::1", "reserved"), ("::ffff:192.168.1.1", "private"),
+    })
+    {
+        var asked = new List<string>();
+        Equal((address, kind, 0), (address, Look(address, [], asked).Special, asked.Count));
+    }
+    foreach (var bad in new[] { "", "1", "127.1", "0x7f.0.0.1", "010.0.0.1", "256.1.1.1", "1.2.3.4.5", "fe80::1%eth0", "[::1]", "example.com", "8.8.8.8/24", "::g" })
+        Throws<FormatException>(() => Look(bad, []));
+
+    static OwnIpAddress Own(string text)
+    {
+        using var client = new HttpClient(new ScriptedHandler(new() { ["https://killertools.net/api/my-ip"] = (200, text) }, []));
+        return IpAddressLookup.OwnAsync(client).GetAwaiter().GetResult();
+    }
+    Equal(new OwnIpAddress("203.0.113.7", 64500, "Example Net", "Chicago", "Illinois", "US"), Own("""{"address":"203.0.113.7","asn":64500,"provider":"Example Net","city":"Chicago","region":"Illinois","country":"US"}"""));
+    Equal(new OwnIpAddress("2001:db8::7", null, null, null, null, null), Own("""{"address":"2001:db8::7","asn":null,"provider":null,"city":null,"region":null,"country":null}"""));
+    Throws<InvalidDataException>(() => Own("""{"error":"no"}"""));
+}
+
 static void CheckDnsPropagation()
 {
     static string Json(int status, params (int Type, int Ttl, string Data)[] answers) => System.Text.Json.JsonSerializer.Serialize(new { Status = status, Answer = answers.Select(answer => new { name = "example.com.", type = answer.Type, TTL = answer.Ttl, data = answer.Data }) });
@@ -1405,6 +1474,20 @@ sealed class PerHostHandler(Dictionary<string, string?> answers) : HttpMessageHa
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answers[request.RequestUri!.Host] is { } content
         ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(content) })
         : throw new HttpRequestException("No route to host");
+}
+
+/// <summary>Answers by full address. The text of a 3xx answer is where it leads.</summary>
+sealed class ScriptedHandler(Dictionary<string, (int Status, string Text)> answers, List<string> asked) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var address = request.RequestUri!.AbsoluteUri;
+        asked.Add(address);
+        if (!answers.TryGetValue(address, out var answer)) throw new HttpRequestException("Not expected: " + address);
+        var response = new HttpResponseMessage((System.Net.HttpStatusCode)answer.Status) { Content = new StringContent(answer.Text) };
+        if (answer.Status is >= 300 and < 400) response.Headers.Location = new Uri(answer.Text);
+        return Task.FromResult(response);
+    }
 }
 
 sealed class RoutedHttpHandler(string bootstrap, string lookup) : HttpMessageHandler
