@@ -25,6 +25,11 @@
 - Domain lookup says when a domain isn't registered, and DNS answers name their record type.
 - User agents of curl, Wget, PowerShell and Python are recognized.
 - The script list tries again when GitHub doesn't answer, and is kept for ten minutes.
+- Password strength never calls a well-known password such as P@ssw0rd123! strong.
+- Markdown to HTML turns tables and struck-through text into HTML.
+- JSON to CSV keeps nested objects as JSON.
+- Text comparison shows removed lines before added ones, an emoji counts as one character, and the NATO alphabet spells out digits.
+- Meta tags name the field they don't know and list the ones they take.
 - Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named. A reply or bounce address on another domain is pointed out.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.

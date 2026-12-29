@@ -30,9 +30,11 @@ public static class MetaTags
         var supplied = fields.ToList();
         if (supplied.Count > 30) throw new ArgumentException("Too many metadata fields", nameof(fields));
         var allowed = CommonFields.Concat(typeFields).ToHashSet(StringComparer.Ordinal);
-        if (supplied.Any(field => field.Key.Length > 64 || field.Value.Length > 1024 || !allowed.Contains(field.Key)))
+        foreach (var (name, value) in supplied)
         {
-            throw new ArgumentException("Unknown metadata field for selected page type", nameof(fields));
+            if (!allowed.Contains(name))
+                throw new ArgumentException($"Unknown metadata field \"{(name.Length > 64 ? name[..64] : name)}\" for the page type {type}. It takes {string.Join(", ", CommonFields.Concat(typeFields))}.");
+            if (value.Length > 1024) throw new ArgumentException($"The metadata field \"{name}\" is longer than 1024 characters.");
         }
 
         var metadata = new List<KeyValuePair<string, string>>

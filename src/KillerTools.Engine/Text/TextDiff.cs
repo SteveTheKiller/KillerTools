@@ -31,20 +31,24 @@ public static class TextDiff
             }
         }
 
+        // Each change shows what went before what came, as diffs do.
         var lines = new List<TextDiffLine>();
+        var added = new List<TextDiffLine>();
         var leftIndex = 0;
         var rightIndex = 0;
         while (leftIndex < leftLines.Length || rightIndex < rightLines.Length)
         {
             if (leftIndex < leftLines.Length && rightIndex < rightLines.Length && leftLines[leftIndex] == rightLines[rightIndex])
             {
-                lines.Add(new TextDiffLine("context", leftLines[leftIndex]));
+                lines.AddRange(added);
+                added.Clear();
+                lines.Add(new TextDiffLine("context",leftLines[leftIndex]));
                 leftIndex++;
                 rightIndex++;
             }
             else if (rightIndex < rightLines.Length && (leftIndex == leftLines.Length || lengths[leftIndex, rightIndex + 1] >= lengths[leftIndex + 1, rightIndex]))
             {
-                lines.Add(new TextDiffLine("add", rightLines[rightIndex++]));
+                added.Add(new TextDiffLine("add",rightLines[rightIndex++]));
             }
             else
             {
@@ -52,6 +56,7 @@ public static class TextDiff
             }
         }
 
+        lines.AddRange(added);
         return new TextDiffResult(
             left == right,
             lines.Count(line => line.Kind == "add"),

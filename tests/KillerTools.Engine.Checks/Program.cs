@@ -90,6 +90,11 @@ var checks = new (string Name, Action Run)[]
     ("CryptoJS text encryption", CheckCryptoJsText),
     ("bcrypt", CheckBcrypt),
     ("password strength", CheckPasswordStrength),
+    ("well-known passwords are weak", UtilityAnswerChecks.WellKnownPasswordsAreWeak),
+    ("nested JSON survives CSV", UtilityAnswerChecks.NestedJsonSurvivesCsv),
+    ("Markdown has tables", UtilityAnswerChecks.MarkdownHasTables),
+    ("a meta tag error names the field", UtilityAnswerChecks.MetaTagErrorNamesTheField),
+    ("text tools read the way people do", UtilityAnswerChecks.TextToolsReadTheWayPeopleDo),
     ("password generation", CheckPasswordGeneration),
     ("BIP39", CheckBip39),
     ("bounded math", CheckBoundedMath),
@@ -1033,8 +1038,8 @@ static void CheckHtmlAndDiff()
     Equal(1, difference.Added);
     Equal(1, difference.Removed);
     Equal(new TextDiffLine("context", "one"), difference.Lines[0]);
-    Equal(new TextDiffLine("add", "new"), difference.Lines[1]);
-    Equal(new TextDiffLine("remove", "two"), difference.Lines[2]);
+    Equal(new TextDiffLine("remove", "two"), difference.Lines[1]);
+    Equal(new TextDiffLine("add", "new"), difference.Lines[2]);
 }
 
 static void CheckMarkdown()

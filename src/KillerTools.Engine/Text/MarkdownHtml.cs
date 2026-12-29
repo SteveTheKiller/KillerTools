@@ -7,7 +7,7 @@ namespace KillerTools.Engine.Text;
 public static class MarkdownHtml
 {
     // Raw HTML is escaped, and links or images keep their target only for absolute http, https and mailto URLs.
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().DisableHtml().UsePipeTables().UseEmphasisExtras(Markdig.Extensions.EmphasisExtras.EmphasisExtraOptions.Strikethrough).Build();
 
     public static string Convert(string markdown)
     {

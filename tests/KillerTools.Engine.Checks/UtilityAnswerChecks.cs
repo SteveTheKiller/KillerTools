@@ -4,6 +4,7 @@ using KillerTools.Engine.Network;
 using KillerTools.Engine.Numbers;
 using KillerTools.Engine.Photography;
 using KillerTools.Engine.Reference;
+using KillerTools.Engine.Security;
 using KillerTools.Engine.Text;
 using KillerTools.Engine.Web;
 using Math = System.Math;
@@ -174,6 +175,52 @@ internal static class UtilityAnswerChecks
             var browser = UserAgentParser.Parse(agent).Browser;
             Equal($"{name} {version}", $"{browser.GetValueOrDefault("name")} {browser.GetValueOrDefault("version")}");
         }
+    }
+
+    public static void NestedJsonSurvivesCsv()
+    {
+        using var rows = System.Text.Json.JsonDocument.Parse("[{\"a\":1,\"nested\":{\"x\": true, \"n\":\"é\"},\"list\":[1,\"b\"],\"deep\":[{\"y\":2}]}]");
+        Equal("a,nested,list,deep\n1,\"{\"\"x\"\":true,\"\"n\"\":\"\"é\"\"}\",\"1,b\",\"[{\"\"y\"\":2}]\"", JsonCsv.Convert(rows.RootElement));
+    }
+
+    public static void MarkdownHasTables()
+    {
+        var html = MarkdownHtml.Convert("| Host | Role |\n| --- | --- |\n| a | ~~old~~ [x](javascript:alert(1)) |");
+        Equal(true, html.Contains("<th>Host</th>", StringComparison.Ordinal) && html.Contains("<td>a</td>", StringComparison.Ordinal) && html.Contains("<del>old</del>", StringComparison.Ordinal));
+        Equal(false, html.Contains("javascript", StringComparison.Ordinal));
+    }
+
+    public static void MetaTagErrorNamesTheField()
+    {
+        try { MetaTags.Generate("article", [new("title", "A"), new("author", "B")]); }
+        catch (ArgumentException exception)
+        {
+            Equal(true, exception.Message.Contains("\"author\"", StringComparison.Ordinal) && exception.Message.Contains("article:author", StringComparison.Ordinal));
+            return;
+        }
+        throw new InvalidOperationException("The unknown field was taken.");
+    }
+
+    public static void TextToolsReadTheWayPeopleDo()
+    {
+        Equal(13, TextStatistics.Calculate("Café 🚀\nLine 2").CharacterCount);
+        Equal(4, TextStatistics.Calculate("a\r\né").CharacterCount);
+        Equal("Sierra Romeo Victor - Zero One", NatoAlphabet.Convert("SRV-01"));
+        Equal("context remove remove add add context", string.Join(' ', TextDiff.Compare("1\na\nb\n2", "1\nx\ny\n2").Lines.Select(line => line.Kind)));
+    }
+
+    public static void WellKnownPasswordsAreWeak()
+    {
+        foreach (var password in new[] { "P@ssw0rd123!", "password", "Password1", "Welcome2026!", "Qwerty123", "12345678901234567890", "aaaaaaaaaaaaaaaaaaaa", "abcdefghijklmnop", "Adm1n!!", "letmein" })
+        {
+            var result = PasswordStrength.Analyze(password);
+            Equal(true, result.WellKnown);
+            Equal(true, result.Score < 0.25);
+            Equal("Instantly", result.CrackDurationFormatted);
+        }
+        foreach (var password in new[] { "correct horse battery staple", "xK9#mQ2$vL7!", "Secret-garden-lamp-47", "9f86d081884c7d65" })
+            Equal(false, PasswordStrength.Analyze(password).WellKnown);
+        Equal(false, PasswordStrength.Analyze("").WellKnown);
     }
 
     private sealed class AnsweringHandler(Func<HttpRequestMessage, (int Status, string Body)> answer) : HttpMessageHandler

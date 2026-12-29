@@ -16,7 +16,8 @@ public static partial class TextStatistics
         ArgumentNullException.ThrowIfNull(text);
 
         return new TextStatisticsResult(
-            text.Length,
+            // An emoji outside the first 65,536 characters is one character, not two.
+            text.EnumerateRunes().Count(),
             text.Length == 0 ? 0 : Whitespace().Split(text).Length,
             text.Length == 0 ? 0 : LineBreak().Split(text).Length,
             Encoding.UTF8.GetByteCount(text));

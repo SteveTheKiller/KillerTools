@@ -5,6 +5,8 @@ namespace KillerTools.Engine.Documents;
 
 public static class JsonCsv
 {
+    private static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public static string Convert(JsonElement rows)
     {
         var items = rows.EnumerateArray().ToArray();
@@ -35,8 +37,9 @@ public static class JsonCsv
             JsonValueKind.True => "true",
             JsonValueKind.False => "false",
             JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.Array => string.Join(',', value.EnumerateArray().Select(JavaScriptString)),
-            JsonValueKind.Object => "[object Object]",
+            // A plain list reads best as one. Anything nested deeper stays the JSON it was.
+            JsonValueKind.Array when value.EnumerateArray().All(item => item.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)) => string.Join(',', value.EnumerateArray().Select(Plain)),
+            JsonValueKind.Array or JsonValueKind.Object => JsonSerializer.Serialize(value, Compact),
             _ => string.Empty,
         };
         return Field(text, value.ValueKind != JsonValueKind.Number);
@@ -49,15 +52,13 @@ public static class JsonCsv
         return text.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? $"\"{text.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : text;
     }
 
-    private static string JavaScriptString(JsonElement value) => value.ValueKind switch
+    private static string Plain(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Null => string.Empty,
         JsonValueKind.String => value.GetString()!,
         JsonValueKind.True => "true",
         JsonValueKind.False => "false",
         JsonValueKind.Number => value.GetDouble().ToString("G15", CultureInfo.InvariantCulture),
-        JsonValueKind.Array => string.Join(',', value.EnumerateArray().Select(JavaScriptString)),
-        JsonValueKind.Object => "[object Object]",
         _ => string.Empty,
     };
 }
