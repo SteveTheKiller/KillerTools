@@ -487,6 +487,8 @@ static void CheckGroupPolicyLookup()
         (@"\WebClient\Start", "4"),
         // Microsoft strongly discourages 1, it gives every user administrator rights.
         (@"\Windows\Installer\AlwaysInstallElevated", "0"),
+        // 1 switches Defender's real-time protection off.
+        (@"\Real-Time Protection\DisableRealtimeMonitoring", "0"),
         // 1 is required diagnostic data, and 0 turns it off, on Enterprise only.
         (@"\DataCollection\AllowTelemetry", "1"),
         // The value names are in word16.admx (5568.1000) and AppHVSI.admx (Windows 11 23H2 V2).

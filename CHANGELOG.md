@@ -2,7 +2,7 @@
 
 ## 0.2.1 - Unreleased
 
-0.2.1 adds an IP address lookup and a DNS comparison, and checks the reference tables against their official sources.
+0.2.1 adds an IP address lookup and a DNS comparison, and corrects the policy, license, error code and film tables.
 
 ### Security
 
@@ -14,8 +14,9 @@
 
 ### Fixed
 
-- The Group Policy, license, Windows error and event, bounce code and HTTP status tables match their official sources.
-- Film development times come from the makers' data sheets, one for each dilution, and name the sheet.
+- Group Policy Reference recommends safe values for AlwaysInstallElevated and Microsoft Defender's real-time protection.
+- Wrong entries in the policy, license, Windows error and event, bounce code and HTTP status tables are corrected or removed.
+- Film development times come from the makers' data sheets, one for each dilution. 16 films without a usable time are gone.
 - JSON, YAML, TOML, XML and CSV conversions keep long numbers, dates, line breaks, nested values and CDATA.
 - SQL that is nested too deeply is refused instead of crashing, and QR reading stops after two seconds.
 - SPF and DMARC records are always valid. Email headers show IPv6 addresses and read named time zones.
@@ -30,7 +31,7 @@
 ### Changed
 
 - The code is under MPL 2.0, and third-party notices stay.
-- The MAC vendor list, SQL Formatter and the other libraries are current as of December 2026.
+- Updated the MAC vendor list, SQL Formatter and the other libraries.
 - User agent parsing runs without the ASP.NET Core runtime.
 
 ### Added
