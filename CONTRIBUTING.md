@@ -26,6 +26,32 @@ Preserve behavior outside the approved scope. Reuse the existing architecture, c
 
 Do not bump versions, change release dates, prepare packages, or rewrite release notes unless the contribution is specifically approved release work. Ask which branch to target before starting an approved feature.
 
+## Build and check
+
+```powershell
+pwsh -NoProfile -File scripts\Test-All.ps1
+```
+
+This builds the engine, runs its native checks, imports the current implementations from `killer-tools-site`, and compares their output with the native engine. The migration inventory reads the website's own coverage map and reports which operations the engine covers.
+
+### Browser QR reader
+
+`src/KillerTools.Qr.Browser` compiles the QR reader, link checks, and Wi-Fi parser to WebAssembly. Its JavaScript export takes a base64 grayscale buffer, width, and height, and returns the decoded results as JSON. Building it needs the .NET 10 WebAssembly SDK and Node.js.
+
+Build it and run the QRCoder corpus under WebAssembly:
+
+```powershell
+powershell -NoProfile -File scripts\Build-QrBrowser.ps1 -ScratchRoot C:\scratch\qr-browser -Checks
+```
+
+The shared checks and browser interop must pass before you export it for the website:
+
+```powershell
+powershell -NoProfile -File scripts\Build-QrBrowser.ps1 -ScratchRoot C:\scratch\qr-browser -Destination C:\repos\killer-tools-site\public\qr-reader-runtime
+```
+
+The script hashes every copied asset, uses a content-addressed bundle folder, and writes a manifest for the website's lazy loader. It refuses to overwrite altered bundle assets or a manifest that changed in the meantime. Production assets contain neither QRCoder nor the test corpus.
+
 ## Testing
 
 Follow the repository's build and test instructions. Add a focused regression test for a reproducible bug when there is a useful test boundary.

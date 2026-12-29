@@ -1,33 +1,23 @@
 # KillerTools
 
-The .NET 10 engine behind the [killertools.net](https://killertools.net) utilities, for Windows and Linux.
+KillerTools is the open-source .NET 10 engine behind the utilities on [killertools.net](https://killertools.net). [KillerMCP](https://github.com/SteveTheKiller/KillerMCP) runs the same engine on Windows and Linux.
 
-[Website](https://killertools.net) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+## Features
 
-## What it does
+- Every utility from the website, in one native library
+- Works on its own, without MCP, a desktop interface, or Windows APIs
+- Results checked against the website's own code
+- Reads QR codes in the browser through WebAssembly
+- Reads Wi-Fi details from QR codes
+- Keeps your images in your browser, with no network requests
+- Checks links from QR codes and scanned text without opening them
+- Flags hidden destinations, disguised downloads, and suspicious addresses
+- Blocks links that contain invisible characters
 
-- Covers every utility on the website
-- Runs without MCP, a desktop interface, or Windows APIs
-- Powers [KillerMCP](https://github.com/SteveTheKiller/KillerMCP)
-- Reads QR codes in the browser, compiled to WebAssembly
-- Checks links from QR codes for warning signs without opening them
+## Build
 
-## Build and check
-
-This builds the engine and compares its results with the website's own code. It needs `killer-tools-site`.
-
-```powershell
-pwsh -NoProfile -File scripts\Test-All.ps1
-```
-
-This builds the browser QR reader and checks it. It needs the .NET 10 WebAssembly SDK and Node.js.
-
-```powershell
-powershell -NoProfile -File scripts\Build-QrBrowser.ps1 -ScratchRoot C:\scratch\qr-browser -Checks
-```
-
-To export the reader for the website, use `-Destination <folder>` instead of `-Checks`.
+To build KillerTools or help out, start with [CONTRIBUTING.md](CONTRIBUTING.md). [Architecture](docs/ARCHITECTURE.md) explains how the engine fits together with the website and KillerMCP.
 
 ## License
 
-[MPL 2.0](LICENSE). Included third-party material keeps its own licenses, listed in [Third-party notices](THIRD-PARTY-NOTICES.md).
+KillerTools is licensed under the [MPL 2.0](LICENSE). Embedded third-party materials and dependencies keep their own licenses, listed in the [third-party notices](THIRD-PARTY-NOTICES.md). Earlier distributions keep the terms they came with.
