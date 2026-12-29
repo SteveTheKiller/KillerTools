@@ -56,6 +56,7 @@
   "lookup_exchange_ndr": "verified",
   "lookup_mac_vendor": "verified",
   "lookup_domain_dns": "verified",
+  "compare_dns_resolvers": "verified",
   "lookup_domain_rdap": "verified",
   "lookup_cve": "verified",
   "markdown_to_html": "verified",

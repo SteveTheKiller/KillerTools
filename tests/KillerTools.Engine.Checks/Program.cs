@@ -1035,34 +1035,36 @@ static void CheckIpAddressLookup()
 static void CheckDnsPropagation()
 {
     static string Json(int status, params (int Type, int Ttl, string Data)[] answers) => System.Text.Json.JsonSerializer.Serialize(new { Status = status, Answer = answers.Select(answer => new { name = "example.com.", type = answer.Type, TTL = answer.Ttl, data = answer.Data }) });
-    static DnsPropagationResult Ask(string type, string? cloudflare, string? google, string? adGuard)
+    static DnsPropagationResult Ask(string type, string? cloudflare, string? google)
     {
-        using var client = new HttpClient(new PerHostHandler(new() { ["cloudflare-dns.com"] = cloudflare, ["dns.google"] = google, ["dns.adguard-dns.com"] = adGuard }));
+        using var client = new HttpClient(new PerHostHandler(new() { ["cloudflare-dns.com"] = cloudflare, ["dns.google"] = google }));
         return DomainDnsLookup.CompareResolversAsync("Example.com", type, client).GetAwaiter().GetResult();
     }
 
     // The order and the remaining cache time differ between resolvers that hold the same records.
-    var same = Ask("A", Json(0, (1, 300, "192.0.2.1"), (1, 300, "192.0.2.2")), Json(0, (1, 20, "192.0.2.2"), (1, 20, "192.0.2.1")), Json(0, (1, 5, "192.0.2.1"), (1, 7, "192.0.2.2")));
+    var same = Ask("A", Json(0, (1, 300, "192.0.2.1"), (1, 300, "192.0.2.2")), Json(0, (1, 20, "192.0.2.2"), (1, 25, "192.0.2.1")));
     Equal(("example.com", "A", (bool?)true), (same.Name, same.Type, same.Agree));
-    Equal("Cloudflare 300, Google 20, AdGuard 5", string.Join(", ", same.Resolvers.Select(resolver => $"{resolver.Name} {resolver.Ttl}")));
-    Equal((true, false, false), (same.Resolvers[2].Filters, same.Resolvers[0].Filters, same.Resolvers[1].Filters));
+    Equal("Cloudflare 300 False, Google 20 False", string.Join(", ", same.Resolvers.Select(resolver => $"{resolver.Name} {resolver.Ttl} {resolver.Filters}")));
 
     // An alias on the way is shown but not compared, and names, addresses and texts are compared as what they mean.
-    Equal((bool?)true, Ask("A", Json(0, (5, 60, "a.example.net."), (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.1")), null).Agree);
-    Equal((bool?)true, Ask("MX", Json(0, (15, 60, "10 Mail.example.com.")), Json(0, (15, 60, "10 mail.example.com")), null).Agree);
-    Equal((bool?)true, Ask("AAAA", Json(0, (28, 60, "2001:db8:0:0:0:0:0:1")), Json(0, (28, 60, "2001:DB8::1")), null).Agree);
-    Equal((bool?)true, Ask("TXT", Json(0, (16, 60, "\"v=spf1 \" \"-all\"")), Json(0, (16, 60, "v=spf1 -all")), null).Agree);
-    Equal((bool?)false, Ask("TXT", Json(0, (16, 60, "\"Key=A\"")), Json(0, (16, 60, "key=a")), null).Agree);
+    Equal((bool?)true, Ask("A", Json(0, (5, 60, "a.example.net."), (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.1"))).Agree);
+    Equal((bool?)true, Ask("MX", Json(0, (15, 60, "10 Mail.example.com.")), Json(0, (15, 60, "10 mail.example.com"))).Agree);
+    Equal((bool?)true, Ask("AAAA", Json(0, (28, 60, "2001:db8:0:0:0:0:0:1")), Json(0, (28, 60, "2001:DB8::1"))).Agree);
+    Equal((bool?)true, Ask("TXT", Json(0, (16, 60, "\"v=spf1 \" \"-all\"")), Json(0, (16, 60, "v=spf1 -all"))).Agree);
+    Equal((bool?)false, Ask("TXT", Json(0, (16, 60, "\"Key=A\"")), Json(0, (16, 60, "key=a"))).Agree);
 
-    Equal((bool?)false, Ask("A", Json(0, (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.9")), Json(0, (1, 60, "192.0.2.1"))).Agree);
-    Equal((bool?)false, Ask("A", Json(3), Json(0, (1, 60, "192.0.2.9")), null).Agree);
-    Equal((bool?)true, Ask("A", Json(3), Json(3), Json(3)).Agree);
+    Equal((bool?)false, Ask("A", Json(0, (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.9"))).Agree);
+    Equal((bool?)false, Ask("A", Json(3), Json(0, (1, 60, "192.0.2.9"))).Agree);
+    Equal((bool?)true, Ask("A", Json(3), Json(3)).Agree);
 
-    // One resolver that can't be reached never costs the others' answers, and one answer alone agrees with nobody.
-    var alone = Ask("A", Json(0, (1, 60, "192.0.2.1")), null, "not json");
-    Equal((bool?)null, alone.Agree);
-    Equal("True, False, False", string.Join(", ", alone.Resolvers.Select(resolver => resolver.Answered)));
-    Equal((bool?)null, Ask("A", null, null, null).Agree);
+    // A resolver that can't be reached never costs the other's answer, and one answer alone agrees with nobody.
+    foreach (var broken in new[] { null, "not json" })
+    {
+        var alone = Ask("A", Json(0, (1, 60, "192.0.2.1")), broken);
+        Equal((bool?)null, alone.Agree);
+        Equal("True, False", string.Join(", ", alone.Resolvers.Select(resolver => resolver.Answered)));
+    }
+    Equal((bool?)null, Ask("A", null, null).Agree);
     Throws<FormatException>(() => DomainDnsLookup.CompareResolversAsync("not a domain").GetAwaiter().GetResult());
     Throws<ArgumentException>(() => DomainDnsLookup.CompareResolversAsync("example.com", "ANY").GetAwaiter().GetResult());
 }

@@ -37,7 +37,7 @@
 ### Added
 
 - IP address lookup shows who an address belongs to, or your own address, provider and approximate city.
-- DNS lookup can ask Cloudflare, Google and AdGuard for the same record and say whether they agree.
+- DNS lookup can ask Cloudflare and Google for the same record and say whether they agree.
 - The reference tables come in nine more languages: Arabic, Hebrew, Hindi, Indonesian, Korean, Persian, Slovenian, Swedish and Urdu.
 - All 631 products in Microsoft's license list, and more Windows, Intune, Exchange and firewall port entries.
 - 40 more named exploits in CVE lookup, up to December 28, 2026.

@@ -28,9 +28,8 @@ public static partial class DomainDnsLookup
 
     private const string Cloudflare = "https://cloudflare-dns.com/dns-query";
 
-    // Public resolvers whose own documentation describes this JSON lookup. AdGuard's blocks ads and malware.
-    private static readonly (string Name, string Address, bool Filters)[] Resolvers =
-        [("Cloudflare", Cloudflare, false), ("Google", "https://dns.google/resolve", false), ("AdGuard", "https://dns.adguard-dns.com/resolve", true)];
+    // Public resolvers whose own documentation describes this JSON lookup, and that a web page may ask too. AdGuard's refuses web pages.
+    private static readonly (string Name, string Address, bool Filters)[] Resolvers = [("Cloudflare", Cloudflare, false), ("Google", "https://dns.google/resolve", false)];
 
     public static Task<DnsLookupResult> LookupAsync(string name, string type = "A", HttpClient? client = null, CancellationToken cancellationToken = default)
     {
