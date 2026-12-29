@@ -450,7 +450,34 @@ static void CheckCaseConversions()
 
 static void CheckGroupPolicyLookup()
 {
-    Equal(580, GroupPolicyLookup.Count);
+    Equal(472, GroupPolicyLookup.Count);
+    var policies = GroupPolicyLookup.Search("", int.MaxValue);
+    Equal("", string.Join(", ", policies.Where(policy => !policy.Registry.StartsWith("N/A", StringComparison.OrdinalIgnoreCase)).GroupBy(policy => policy.Registry, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key)));
+
+    // Hibernation and standby are two settings, and neither may carry the other's registry value.
+    Equal(@"HKLM\System\CurrentControlSet\Control\Power\HibernateEnabled", policies.Single(policy => policy.Name == "Enable hibernation").Registry);
+    Equal("Allow standby states (S1-S3) when sleeping (plugged in)", policies.Single(policy => policy.Registry.Contains("abfc2519-3608-4c2a-94ea-171b0ed546ab", StringComparison.OrdinalIgnoreCase)).Name);
+
+    // 0 shows file extensions and 1 hides them.
+    Equal("0", policies.Single(policy => policy.Registry.EndsWith(@"\HideFileExt", StringComparison.Ordinal)).RecommendedValue);
+
+    // The rule IDs in Microsoft's attack surface reduction reference.
+    foreach (var (name, id) in new[]
+    {
+        ("Block Office Applications from Creating Child Processes", "D4F940AB-401B-4EFC-AADC-AD5F3C50688A"),
+        ("Block Credential Stealing from Windows Local Security Authority Process", "9E6C4E1F-7D60-472F-BA1A-A39EF669E4B2"),
+        ("Block JavaScript and VBScript from Launching Downloaded Executables", "D3E037E1-3EB8-44C8-A917-57927947596D"),
+        ("Block Office Applications from Creating Executable Content", "3B576869-A4EC-4529-8536-B80A7769E899"),
+        ("Block Execution of Potentially Obfuscated Scripts", "5BEB7EFE-FD9A-4556-801D-275E5FFC04CC"),
+    })
+    {
+        Equal(id, policies.Single(policy => policy.Name == name).Registry.Split('\\')[^1]);
+    }
+
+    foreach (var locale in ReferenceTranslations.SupportedLocales)
+    {
+        Equal((locale, false), (locale, ReferenceTranslations.Translate("group-policy-reference", locale, "Hardened UNC Paths") == "Hardened UNC Paths"));
+    }
     Equal("Minimum Password Length", GroupPolicyLookup.Search("minimum password length", 1)[0].Name);
     Equal("Độ dài mật khẩu tối thiểu", ReferenceTranslations.Translate("group-policy-reference", "vi", "Minimum Password Length"));
 }
@@ -544,7 +571,13 @@ static void CheckPowerShellBuilderQuotes()
 static void CheckMicrosoftReferenceLookups()
 {
     var counts = MicrosoftReferenceLookups.Counts;
-    Equal(258, counts.Skus);
+    Equal(253, counts.Skus);
+    foreach (var license in new[] { "ENTRA_SUITE", "MCASFAS", "VIVA_INSIGHTS_P1", "RIGHTSMANAGEMENT_PREMIUM", "DESKLESSPACK_GOV" })
+    {
+        Equal((license, false), (license, MicrosoftReferenceLookups.SearchSkus(license, int.MaxValue).Any(entry => entry.StringId == license)));
+    }
+
+    Equal("7547a3fe-08ee-4ccb-b430-5077c5041653", MicrosoftReferenceLookups.SearchSkus("YAMMER_ENTERPRISE", 1)[0].Guid);
     Equal(270, counts.Errors);
     Equal(330, counts.Events);
     Equal(159, counts.Ndrs);
