@@ -15,7 +15,8 @@ public static class IntegerBases
         var number = BigInteger.Zero;
         foreach (var digit in value)
         {
-            var index = Digits.IndexOf(digit);
+            // Up to base 36 a capital is the same digit. Above it, the capitals are digits 36 to 61.
+            var index = Digits.IndexOf(fromBase <= 36 && char.IsAsciiLetterUpper(digit) ? char.ToLowerInvariant(digit) : digit);
             if (index < 0 || index >= fromBase) throw new FormatException($"Invalid digit for base {fromBase}");
             number = number * fromBase + index;
         }

@@ -35,6 +35,8 @@ var checks = new (string Name, Action Run)[]
     ("PDF signature inspection", CheckPdfSignatures),
     ("an unsigned PDF has no signatures", UtilityAnswerChecks.UnsignedPdfHasNoSignatures),
     ("case conversions", CheckCaseConversions),
+    ("case conversions keep digits", UtilityAnswerChecks.CaseKeepsDigits),
+    ("bases, temperatures and Roman numerals", UtilityAnswerChecks.NumbersComeOutRight),
     ("Lorem Ipsum generation", CheckLoremIpsum),
     ("date time conversions", CheckDateTimeConversions),
     ("HTML entities and text diff", CheckHtmlAndDiff),

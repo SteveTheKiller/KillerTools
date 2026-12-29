@@ -34,13 +34,13 @@ public static partial class CaseConverter
     private static string[] Words(string input)
     {
         var separated = LowerUpperBoundary().Replace(AcronymBoundary().Replace(input, "$1 $2"), "$1 $2");
-        return NonLetters().Split(separated).Where(word => word.Length > 0).ToArray();
+        return Separators().Split(separated).Where(word => word.Length > 0).ToArray();
     }
 
     [GeneratedRegex(@"(\p{Lu}+)(\p{Lu}\p{Ll})")]
     private static partial Regex AcronymBoundary();
     [GeneratedRegex(@"(\p{Ll}|\p{N})(\p{Lu})")]
     private static partial Regex LowerUpperBoundary();
-    [GeneratedRegex(@"\P{L}+")]
-    private static partial Regex NonLetters();
+    [GeneratedRegex(@"[^\p{L}\p{M}\p{N}]+")]
+    private static partial Regex Separators();
 }

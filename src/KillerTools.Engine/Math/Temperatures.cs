@@ -7,8 +7,11 @@ public static class Temperatures
     public static IReadOnlyDictionary<string, double> Convert(double value, string scale)
     {
         var kelvin = ToKelvin(value, scale);
-        return Scales.ToDictionary(target => target, target => target == scale ? value : System.Math.Floor(FromKelvin(kelvin, target) * 100) / 100);
+        return Scales.ToDictionary(target => target, target => target == scale ? value : Round(FromKelvin(kelvin, target)));
     }
+
+    // Adding zero turns -0 into 0.
+    private static double Round(double value) => System.Math.Round(value, 2, MidpointRounding.AwayFromZero) + 0d;
 
     private static double ToKelvin(double value, string scale) => scale switch
     {

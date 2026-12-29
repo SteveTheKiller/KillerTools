@@ -21,7 +21,8 @@ public static partial class RomanNumerals
     public static int? ToArabic(string roman)
     {
         ArgumentNullException.ThrowIfNull(roman);
-        if (!Valid().IsMatch(roman)) return null;
+        roman = roman.Trim().ToUpperInvariant();
+        if (roman.Length == 0 || !Valid().IsMatch(roman)) return null;
         var map = new Dictionary<char, int> { ['I']=1, ['V']=5, ['X']=10, ['L']=50, ['C']=100, ['D']=500, ['M']=1000 };
         var total = 0;
         for (var index = 0; index < roman.Length; index++) total += index + 1 < roman.Length && map[roman[index + 1]] > map[roman[index]] ? -map[roman[index]] : map[roman[index]];

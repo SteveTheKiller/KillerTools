@@ -1,5 +1,8 @@
 using KillerTools.Engine.Documents;
+using KillerTools.Engine.Math;
 using KillerTools.Engine.Network;
+using KillerTools.Engine.Numbers;
+using KillerTools.Engine.Text;
 
 // Answers that looked right and weren't, one check for each.
 internal static class UtilityAnswerChecks
@@ -66,6 +69,39 @@ internal static class UtilityAnswerChecks
             Throws<InvalidDataException>(() => PdfSignatures.Inspect(System.Text.Encoding.ASCII.GetBytes($"%PDF-1.7\n1 0 obj\n<< {signature} >>\nendobj\n%%EOF")), signature);
         foreach (var other in new[] { "", "hello", "%PDF-1.7\ncut off" })
             Throws<InvalidDataException>(() => PdfSignatures.Inspect(System.Text.Encoding.ASCII.GetBytes(other)), other);
+    }
+
+    public static void NumbersComeOutRight()
+    {
+        Equal("11111111", IntegerBases.Convert("FF", 16, 2));
+        Equal("255", IntegerBases.Convert("fF", 16, 10));
+        Equal("35", IntegerBases.Convert("Z", 36, 10));
+        // Above base 36, capitals are digits of their own.
+        Equal("36", IntegerBases.Convert("A", 62, 10));
+        Throws<FormatException>(() => IntegerBases.Convert("G", 16, 10), "G");
+
+        foreach (var (value, kelvin, fahrenheit, rankine) in new[] { (100d, 373.15, 212d, 671.67), (0d, 273.15, 32d, 491.67), (-40d, 233.15, -40d, 419.67) })
+        {
+            var temperatures = Temperatures.Convert(value, "celsius");
+            Equal(kelvin, temperatures["kelvin"]);
+            Equal(fahrenheit, temperatures["fahrenheit"]);
+            Equal(rankine, temperatures["rankine"]);
+        }
+
+        Equal(2026, RomanNumerals.ToArabic(" mmxxvi "));
+        Equal(null, RomanNumerals.ToArabic(""));
+        Equal(null, RomanNumerals.ToArabic(" "));
+    }
+
+    public static void CaseKeepsDigits()
+    {
+        string Case(string label, string text) => CaseConverter.Convert(text).Single(value => value.Label == label).Value;
+        Equal("killerMcpV2ScenarioTest", Case("Camelcase", "killerMCP_v2-scenarioTest"));
+        Equal("killer_mcp_v2_scenario_test", Case("Snakecase", "killerMCP_v2-scenarioTest"));
+        Equal("SHA256_FILE", Case("Constantcase", "sha256 file"));
+        Equal("2024-report", Case("Paramcase", "2024 report"));
+        // Vowel signs belong to their letter.
+        Equal("हिन्दी_पाठ", Case("Snakecase", "हिन्दी पाठ"));
     }
 
     private static void Equal<T>(T expected, T actual)
