@@ -76,6 +76,7 @@ foreach (var request in input.RootElement.EnumerateArray())
         "lookup_mac_vendor" => MacVendorResult(arguments),
         "lookup_domain_dns" => DnsResult(arguments),
         "compare_dns_resolvers" => DnsPropagation(arguments),
+        "lookup_ip_address" => IpAddressLookup.LookupAsync(arguments.GetProperty("address").GetString()!).GetAwaiter().GetResult(),
         "lookup_domain_rdap" => RdapResult(arguments),
         "lookup_cve" => CveLookup.LookupAsync(arguments.GetProperty("query").GetString()!).GetAwaiter().GetResult(),
         "generate_spf_record" => SpfResult(arguments),
