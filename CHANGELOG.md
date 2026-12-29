@@ -21,7 +21,7 @@
 - Colors written as hex keep their exact transparency, so `#11223344` stays `#11223344`.
 - Number bases up to 36 take capital letters, such as FF, and Roman numerals take small ones.
 - The film reciprocity calculator never shortens an exposure under one second.
-- Film development times come from the makers' data sheets, with the sheet named and a time for each dilution. Most of the old times were wrong, and 16 films without a sheet are gone.
+- Film development times come from the makers' data sheets, with the sheet named and a time for each dilution. Most of the old times were wrong, and 16 films that no maker's sheet has a usable time for are gone.
 - The film development calculator warns about times under 5 minutes, refuses black and white film in a C-41 or E-6 developer, and shows 2m instead of 1m 60s.
 - HTML entities are decoded once, and all of them, such as `&eacute;` and `&#8364;`.
 - CVE searches show the newest entries first, and older CVEs have their severity.
