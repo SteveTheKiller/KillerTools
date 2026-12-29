@@ -46,6 +46,11 @@ var checks = new (string Name, Action Run)[]
     ("DNS lookup", CheckDnsLookup),
     ("RDAP lookup", CheckRdapLookup),
     ("CVE lookup", CheckCveLookup),
+    ("the newest CVEs come first", UtilityAnswerChecks.NewestCvesComeFirst),
+    ("an unregistered domain is named", UtilityAnswerChecks.UnregisteredDomainIsNamed),
+    ("DNS answers name their type", UtilityAnswerChecks.DnsAnswersNameTheirType),
+    ("the script catalog tries twice", UtilityAnswerChecks.ScriptCatalogTriesTwice),
+    ("command line clients are named", UtilityAnswerChecks.CommandLineClientsAreNamed),
     ("URL and CSV conversions", CheckUrlAndCsv),
     ("user agent parsing", CheckUserAgentParsing),
     ("phone number parsing", CheckPhoneNumberParsing),
@@ -345,7 +350,7 @@ static void CheckUserAgentParsing()
     Equal("Blink", chrome.Engine["name"]);
     Equal("Windows", chrome.Os["name"]);
     Equal("amd64", chrome.Cpu["architecture"]);
-    Equal(0, UserAgentParser.Parse("curl/8.5.0").Browser.Count);
+    Equal("8.5.0", UserAgentParser.Parse("curl/8.5.0").Browser["version"]);
 }
 
 static void CheckPhoneNumberParsing()

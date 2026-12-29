@@ -3,7 +3,16 @@ using System.Text.RegularExpressions;
 
 namespace KillerTools.Engine.Network;
 
-public sealed record DnsAnswer(string? Name, int? Type, int? Ttl, string? Data);
+public sealed record DnsAnswer(string? Name, int? Type, int? Ttl, string? Data)
+{
+    // An unknown type is written the way RFC 3597 has it.
+    public string? TypeName => Type switch
+    {
+        null => null, 1 => "A", 2 => "NS", 5 => "CNAME", 6 => "SOA", 12 => "PTR", 15 => "MX", 16 => "TXT", 28 => "AAAA", 33 => "SRV",
+        39 => "DNAME", 43 => "DS", 46 => "RRSIG", 47 => "NSEC", 48 => "DNSKEY", 50 => "NSEC3", 52 => "TLSA", 64 => "SVCB", 65 => "HTTPS", 257 => "CAA",
+        _ => $"TYPE{Type}",
+    };
+}
 public sealed record DnsLookupResult(int? Status, IReadOnlyList<DnsAnswer> Answers);
 
 public static partial class DomainDnsLookup

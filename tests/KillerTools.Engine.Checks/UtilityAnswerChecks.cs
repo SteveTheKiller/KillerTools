@@ -3,7 +3,10 @@ using KillerTools.Engine.Math;
 using KillerTools.Engine.Network;
 using KillerTools.Engine.Numbers;
 using KillerTools.Engine.Photography;
+using KillerTools.Engine.Reference;
 using KillerTools.Engine.Text;
+using KillerTools.Engine.Web;
+using Math = System.Math;
 
 // Answers that looked right and weren't, one check for each.
 internal static class UtilityAnswerChecks
@@ -121,6 +124,65 @@ internal static class UtilityAnswerChecks
         Equal("<div>Tom & Jerry's \"Café\"</div>", HtmlEntities.Unescape("&lt;div&gt;Tom &amp; Jerry&#39;s &quot;Caf&eacute;&quot;&lt;/div&gt;"));
         Equal("&lt;", HtmlEntities.Unescape("&amp;lt;"));
         Equal("€ € © 'x' &unknown; a & b", HtmlEntities.Unescape("&#8364; &#x20AC; &copy; &apos;x&apos; &unknown; a & b"));
+    }
+
+    public static void NewestCvesComeFirst()
+    {
+        // The database lists the oldest first, so the newest are on its last page.
+        string Page(int first, int last) => $"{{\"totalResults\":35,\"vulnerabilities\":[{string.Join(',', Enumerable.Range(first, last - first + 1).Select(number =>
+            $"{{\"cve\":{{\"id\":\"CVE-2020-{number:0000}\",\"published\":\"2020-01-{Math.Min(number, 31):00}T00:00:00.000\",\"metrics\":{{\"cvssMetricV2\":[{{\"baseSeverity\":\"HIGH\",\"cvssData\":{{\"baseScore\":7.5}}}}]}}}}}}"))}]}}";
+        using var client = new HttpClient(new AnsweringHandler(request => (200, request.RequestUri!.Query.Contains("startIndex=25", StringComparison.Ordinal) ? Page(26, 35) : Page(1, 10))));
+        var result = CveLookup.LookupAsync($"keyword {Guid.NewGuid():N}", client).GetAwaiter().GetResult();
+        Equal(35, result.TotalResults);
+        Equal(10, result.Results.Count);
+        Equal(true, result.Results.All(cve => string.CompareOrdinal(cve.Id, "CVE-2020-0026") >= 0));
+        Equal(true, result.Results.Zip(result.Results.Skip(1)).All(pair => string.CompareOrdinal(pair.First.Published, pair.Second.Published) >= 0));
+        Equal("HIGH", result.Results[0].Severity);
+    }
+
+    public static void UnregisteredDomainIsNamed()
+    {
+        using var client = new HttpClient(new AnsweringHandler(request => request.RequestUri!.Host == "data.iana.org"
+            ? (200, "{\"services\":[[[\"com\"],[\"https://rdap.example.net/\"]]]}") : (404, "")));
+        Throws<KeyNotFoundException>(() => DomainRdapLookup.LookupAsync("free.com", client).GetAwaiter().GetResult(), "404");
+    }
+
+    public static void DnsAnswersNameTheirType()
+    {
+        Equal("MX", new DnsAnswer("example.com", 15, 300, "10 mail.example.com").TypeName);
+        Equal("TYPE999", new DnsAnswer("example.com", 999, 300, "").TypeName);
+    }
+
+    public static void ScriptCatalogTriesTwice()
+    {
+        var calls = 0;
+        using var client = new HttpClient(new AnsweringHandler(_ => ++calls == 1 ? (503, "") : (200, "{\"A.ps1\":{\"name\":\"A\",\"description\":\"a\"}}")));
+        Equal(1, KillerCatalogs.ListScriptsAsync(null, client).GetAwaiter().GetResult().Count);
+        using var down = new HttpClient(new AnsweringHandler(_ => (503, "")));
+        Throws<InvalidDataException>(() => KillerCatalogs.ListScriptsAsync(null, down).GetAwaiter().GetResult(), "503");
+    }
+
+    public static void CommandLineClientsAreNamed()
+    {
+        foreach (var (agent, name, version) in new[]
+        {
+            ("curl/8.10.1", "curl", "8.10.1"), ("Wget/1.21.4", "Wget", "1.21.4"), ("python-requests/2.32.3", "Python Requests", "2.32.3"),
+            ("Mozilla/5.0 (Windows NT; Windows NT 10.0; en-US) WindowsPowerShell/5.1.26100.2161", "PowerShell", "5.1.26100.2161"),
+            ("Mozilla/5.0 (Windows NT 10.0; Microsoft Windows 10.0.26100; en-US) PowerShell/7.5.0", "PowerShell", "7.5.0"),
+        })
+        {
+            var browser = UserAgentParser.Parse(agent).Browser;
+            Equal($"{name} {version}", $"{browser.GetValueOrDefault("name")} {browser.GetValueOrDefault("version")}");
+        }
+    }
+
+    private sealed class AnsweringHandler(Func<HttpRequestMessage, (int Status, string Body)> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var (status, body) = answer(request);
+            return Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = new StringContent(body) });
+        }
     }
 
     private static void Equal<T>(T expected, T actual)

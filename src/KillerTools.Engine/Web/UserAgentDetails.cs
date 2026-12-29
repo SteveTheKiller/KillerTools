@@ -29,7 +29,8 @@ public static partial class UserAgentParser
 
     private static Dictionary<string, string> Browser(string userAgent, string family, string version)
     {
-        if (family is "Other" or "curl") return [];
+        if (PowerShellRegex().Match(userAgent) is { Success: true } powerShell) (family, version) = ("PowerShell", powerShell.Groups[1].Value);
+        if (family == "Other") return [];
         var result = new Dictionary<string, string> { ["name"] = family };
         var exact = BrowserVersionRegex(family).Match(userAgent);
         var value = exact.Success ? exact.Groups[1].Value : version;
@@ -99,6 +100,7 @@ public static partial class UserAgentParser
         "Mobile Safari" or "Safari" => SafariRegex(),
         "Edge" => EdgeRegex(),
         "Opera" => OperaRegex(),
+        "curl" or "Wget" or "Python Requests" => CommandLineRegex(),
         _ => NeverRegex(),
     };
     private static string Match(string value, string pattern)
@@ -113,5 +115,7 @@ public static partial class UserAgentParser
     [GeneratedRegex(@"Version/([\d.]+)", RegexOptions.IgnoreCase)] private static partial Regex SafariRegex();
     [GeneratedRegex(@"(?:Edg|Edge|EdgiOS|EdgA)/([\d.]+)", RegexOptions.IgnoreCase)] private static partial Regex EdgeRegex();
     [GeneratedRegex(@"(?:OPR|Opera)/([\d.]+)", RegexOptions.IgnoreCase)] private static partial Regex OperaRegex();
+    [GeneratedRegex(@"PowerShell/([\d.]+)", RegexOptions.IgnoreCase)] private static partial Regex PowerShellRegex();
+    [GeneratedRegex(@"(?:curl|Wget|python-requests)/([\d.]+)", RegexOptions.IgnoreCase)] private static partial Regex CommandLineRegex();
     [GeneratedRegex("(?!)")] private static partial Regex NeverRegex();
 }

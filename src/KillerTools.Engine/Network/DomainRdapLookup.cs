@@ -25,6 +25,7 @@ public static partial class DomainRdapLookup
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
         request.Headers.Accept.ParseAdd("application/rdap+json");
         using var response = await activeClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) throw new KeyNotFoundException($"The registry has no record of {domain}. It isn't registered, or the name is misspelled.");
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var document = await ReadBoundedJsonAsync(stream, 131_072, cancellationToken).ConfigureAwait(false);

@@ -24,7 +24,8 @@ public sealed record CveLookupResult(
 
 public static partial class CveLookup
 {
-    private const string Proxy = "https://nvd-proxy.cst-498.workers.dev/";
+    private const int PageSize = 10;
+    private const string Proxy ="https://nvd-proxy.cst-498.workers.dev/";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly IReadOnlyDictionary<string, string[]> Aliases = LoadAliases();
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<CveChain>> Chains = LoadChains();
@@ -46,21 +47,26 @@ public static partial class CveLookup
         }
         else
         {
-            var page = await FetchAsync(query, CveIdRegex().IsMatch(query), client ?? Client, cancellationToken).ConfigureAwait(false);
+            var exact = CveIdRegex().IsMatch(query);
+            var page = await FetchAsync(query, exact, client ?? Client, cancellationToken).ConfigureAwait(false);
             vulnerabilities = Vulnerabilities(page).ToArray();
             totalResults = page.TryGetProperty("totalResults", out var total) && total.TryGetInt32(out var count) ? count : vulnerabilities.Length;
+            // The database lists the oldest first and can't turn that around, so the newest are on its last page.
+            if (!exact && totalResults > PageSize)
+                vulnerabilities = Vulnerabilities(await FetchAsync(query, false, client ?? Client, cancellationToken, totalResults - PageSize).ConfigureAwait(false)).ToArray();
+            vulnerabilities = [.. vulnerabilities.OrderByDescending(item => item.TryGetProperty("cve", out var cve) ? String(cve, "published") : null, StringComparer.Ordinal)];
         }
         var results = vulnerabilities.Take(10).Select(Parse).ToArray();
         return new CveLookupResult(totalResults, results, aliasIds);
     }
 
-    private static async Task<JsonElement> FetchAsync(string query, bool exact, HttpClient client, CancellationToken cancellationToken)
+    private static async Task<JsonElement> FetchAsync(string query, bool exact, HttpClient client, CancellationToken cancellationToken, int start = 0)
     {
-        var key = $"{(exact ? "id" : "keyword")}:{query}";
+        var key = $"{(exact ? "id" : "keyword")}:{start}:{query}";
         lock (CacheLock) if (Cache.TryGetValue(key, out var cached) && cached.Until > DateTimeOffset.UtcNow) return cached.Value;
         var url = exact
             ? $"{Proxy}?cveId={Uri.EscapeDataString(query.ToUpperInvariant())}"
-            : $"{Proxy}?keywordSearch={Uri.EscapeDataString(query)}&keywordExactMatch=&resultsPerPage=10";
+            : $"{Proxy}?keywordSearch={Uri.EscapeDataString(query)}&keywordExactMatch=&resultsPerPage={PageSize}{(start == 0 ? "" : $"&startIndex={start}")}";
         using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -87,16 +93,19 @@ public static partial class CveLookup
         var descriptionText = description.ValueKind == JsonValueKind.Object ? String(description, "value") ?? "" : "";
         if (descriptionText.Length > 1500) descriptionText = descriptionText[..1500];
         JsonElement score = default;
+        string? severity = null;
         if (cve.TryGetProperty("metrics", out var metrics) && metrics.ValueKind == JsonValueKind.Object)
         {
             foreach (var name in new[] { "cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2" })
             {
                 if (!metrics.TryGetProperty(name, out var metric) || metric.ValueKind != JsonValueKind.Array || metric.GetArrayLength() == 0) continue;
                 var first = metric[0];
-                if (first.TryGetProperty("cvssData", out score) && score.ValueKind == JsonValueKind.Object) break;
+                if (!first.TryGetProperty("cvssData", out score) || score.ValueKind != JsonValueKind.Object) continue;
+                // CVSS 2 has its severity beside the data, the newer ones inside.
+                severity = String(score, "baseSeverity") ?? String(first, "baseSeverity");
+                break;
             }
         }
-        var severity = score.ValueKind == JsonValueKind.Object ? String(score, "baseSeverity") : null;
         var vector = score.ValueKind == JsonValueKind.Object ? String(score, "vectorString") : null;
         var baseScore = score.ValueKind == JsonValueKind.Object && score.TryGetProperty("baseScore", out var number) && number.TryGetDouble(out var value) ? value : (double?)null;
         return new CveSummary(id, String(cve, "published"), String(cve, "lastModified"), descriptionText, severity, baseScore, vector, cve.TryGetProperty("cisaExploitAdd", out _), Chains.GetValueOrDefault(id.ToUpperInvariant()) ?? [], $"https://nvd.nist.gov/vuln/detail/{id}");
@@ -111,7 +120,7 @@ public static partial class CveLookup
         {
             var read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
             if (read == 0) break;
-            if (buffer.Length + read > 262_144) throw new InvalidDataException("CVE response too large");
+            if (buffer.Length + read > 2_097_152) throw new InvalidDataException("CVE response too large");
             buffer.Write(chunk, 0, read);
         }
         buffer.Position = 0;

@@ -50,8 +50,27 @@ public static partial class KillerCatalogs
 
     public static async Task<IReadOnlyList<ScriptCatalogEntry>> ListScriptsAsync(string? query = null, HttpClient? client = null, CancellationToken cancellationToken = default)
     {
-        using var ownedClient = client is null ? new HttpClient { Timeout = TimeSpan.FromSeconds(5) } : null;
-        client ??= ownedClient!;
+        var catalog = client is null && Catalog is { } kept && kept.Until > DateTimeOffset.UtcNow ? kept.Entries : null;
+        if (catalog is null)
+        {
+            // One failed answer is often gone a moment later.
+            try { catalog = await FetchScriptsAsync(client ?? Client, cancellationToken).ConfigureAwait(false); }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is HttpRequestException or InvalidDataException or OperationCanceledException)
+            {
+                await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+                catalog = await FetchScriptsAsync(client ?? Client, cancellationToken).ConfigureAwait(false);
+            }
+            if (client is null) Catalog = new(DateTimeOffset.UtcNow.AddMinutes(10), catalog);
+        }
+        return catalog.Where(entry => string.IsNullOrWhiteSpace(query) || $"{entry.Filename} {entry.Name} {entry.Description}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static KeptCatalog? Catalog;
+    private sealed record KeptCatalog(DateTimeOffset Until, IReadOnlyList<ScriptCatalogEntry> Entries);
+
+    private static async Task<IReadOnlyList<ScriptCatalogEntry>> FetchScriptsAsync(HttpClient client, CancellationToken cancellationToken)
+    {
         using var response = await client.GetAsync(ScriptBaseUrl + "descriptions.json", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength > 32_768) throw new InvalidDataException("Script catalog unavailable");
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -78,8 +97,7 @@ public static partial class KillerCatalogs
             entries.Add(new(property.Name, name, description, ScriptBaseUrl + property.Name));
         }
         if (entries.Count > 100) throw new InvalidDataException("Script catalog too large");
-        return entries.OrderBy(entry => entry.Filename, StringComparer.CurrentCulture)
-            .Where(entry => string.IsNullOrWhiteSpace(query) || $"{entry.Filename} {entry.Name} {entry.Description}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        return entries.OrderBy(entry => entry.Filename, StringComparer.CurrentCulture).ToArray();
     }
 
     [GeneratedRegex("^[A-Za-z0-9-]{1,64}\\.ps1$")]
