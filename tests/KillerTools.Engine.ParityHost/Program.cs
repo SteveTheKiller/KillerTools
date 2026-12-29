@@ -271,6 +271,8 @@ static object EmailHeadersResult(JsonElement arguments)
         scl = value.Scl,
         sclLabel = value.SclLabel,
         senderMismatch = value.SenderMismatch,
+        replyToMismatch = value.ReplyToMismatch,
+        returnPathMismatch = value.ReturnPathMismatch,
         sendingService = value.SendingService,
     };
 }

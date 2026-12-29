@@ -284,6 +284,9 @@ for (const { operation, arguments: input } of requests) {
     if (operation === 'convert_date_time' && input.inputFormat === 'unix_seconds' && input.value === '0') {
       reference.mongoObjectId = '0'.repeat(24);
     }
+    if (operation === 'parse_email_headers') {
+      for (const hop of reference.hops) hop.by = hop.by.replace(/;$/, '');
+    }
     if (operation === 'calculate_ipv4_subnet' && input.address.endsWith('/31')) reference.usableHosts = 2;
     if (operation === 'generate_meta_tags') reference.html = reference.html.replaceAll('" value="', '" content="').replaceAll(/property="og:(article|book|profile|music|video):/g, 'property="$1:');
     // The engine quotes a time, because YAML 1.1 readers take it for a number.
