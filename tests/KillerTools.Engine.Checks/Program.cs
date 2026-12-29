@@ -33,6 +33,7 @@ var checks = new (string Name, Action Run)[]
     ("SQL formatting", CheckSqlFormatting),
     ("SQL nesting is bounded", CheckSqlNesting),
     ("PDF signature inspection", CheckPdfSignatures),
+    ("an unsigned PDF has no signatures", UtilityAnswerChecks.UnsignedPdfHasNoSignatures),
     ("case conversions", CheckCaseConversions),
     ("Lorem Ipsum generation", CheckLoremIpsum),
     ("date time conversions", CheckDateTimeConversions),
@@ -309,7 +310,6 @@ static void CheckSqlSmallStack()
 
 static void CheckPdfSignatures()
 {
-    Throws<InvalidDataException>(() => PdfSignatures.Inspect("%PDF-1.7\n%%EOF"u8.ToArray()));
     var path = Path.Combine(Path.GetTempPath(), $"killertools-pdf-limit-{Guid.NewGuid():N}.pdf");
     try
     {

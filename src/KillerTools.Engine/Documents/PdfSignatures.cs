@@ -29,6 +29,10 @@ public static partial class PdfSignatures
     {
         if (pdf.Length > MaximumFileSize) throw new InvalidDataException("PDF exceeds 8 MB limit");
         var text = Encoding.Latin1.GetString(pdf);
+        // A whole PDF without a trace of a signature is simply not signed.
+        if (text.AsSpan(0, System.Math.Min(text.Length, 1024)).Contains("%PDF-", StringComparison.Ordinal)
+            && text.Contains("%%EOF", StringComparison.Ordinal) && !SignatureTraceRegex().IsMatch(text)) return new([]);
+
         var subFilter = SubFilterRegex().Match(text);
         if (!subFilter.Success || (subFilter.Groups[1].Value.ToLowerInvariant() is not "adbe.pkcs7.detached" and not "etsi.cades.detached"))
         {
@@ -154,6 +158,10 @@ public static partial class PdfSignatures
             throw new InvalidDataException("PDF signature byte range is invalid");
         }
     }
+
+    // A list behind SubFilter only says which kinds an empty signature field would take.
+    [GeneratedRegex(@"/ByteRange\b|/SubFilter\s*[^\s\[]|/Type\s*/(?:Sig|DocTimeStamp)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SignatureTraceRegex();
 
     [GeneratedRegex(@"/SubFilter\s*/([\w.]*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SubFilterRegex();

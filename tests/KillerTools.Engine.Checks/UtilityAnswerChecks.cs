@@ -1,3 +1,4 @@
+using KillerTools.Engine.Documents;
 using KillerTools.Engine.Network;
 
 // Answers that looked right and weren't, one check for each.
@@ -53,6 +54,18 @@ internal static class UtilityAnswerChecks
         Equal("ARC", EmailHeaderParser.Parse("Authentication-Results: mx.example.org; arc=pass (i=1)").Auth.Single().Protocol);
         Equal(true, EmailHeaderParser.Parse("From: a@example.com\nReturn-Path: <b@example.net>").ReturnPathMismatch);
         Equal(false, EmailHeaderParser.Parse("From: a@example.com\nReturn-Path: <>").ReturnPathMismatch);
+    }
+
+    public static void UnsignedPdfHasNoSignatures()
+    {
+        var unsigned = PdfSignatures.Inspect("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\nstartxref\n0\n%%EOF\n"u8.ToArray());
+        Equal(0, unsigned.Signatures.Count);
+        Equal(false, unsigned.ModifiedAfterLastSignature);
+        // A signature it can't check is never reported as no signature.
+        foreach (var signature in new[] { "/SubFilter /ETSI.RFC3161", "/SubFilter /adbe.pkcs7.detached", "/ByteRange [0 1 2 3]", "/ByteRange 5 0 R", "/Type /Sig" })
+            Throws<InvalidDataException>(() => PdfSignatures.Inspect(System.Text.Encoding.ASCII.GetBytes($"%PDF-1.7\n1 0 obj\n<< {signature} >>\nendobj\n%%EOF")), signature);
+        foreach (var other in new[] { "", "hello", "%PDF-1.7\ncut off" })
+            Throws<InvalidDataException>(() => PdfSignatures.Inspect(System.Text.Encoding.ASCII.GetBytes(other)), other);
     }
 
     private static void Equal<T>(T expected, T actual)
