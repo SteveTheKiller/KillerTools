@@ -305,6 +305,96 @@ internal static class UtilityAnswerChecks
         Equal("context remove remove add add context", string.Join(' ', TextDiff.Compare("1\na\nb\n2", "1\nx\ny\n2").Lines.Select(line => line.Kind)));
     }
 
+    public static void SpacesAreNotWords()
+    {
+        Equal(1, TextStatistics.Calculate(" a ").WordCount);
+        Equal(0, TextStatistics.Calculate("\n").WordCount);
+        Equal(2, TextStatistics.Calculate("\n").LineCount);
+        Equal("STRASSE", CaseConverter.Convert("straße").Single(item => item.Label == "Uppercase").Value);
+        Equal("STRASSE", CaseConverter.Convert("straße").Single(item => item.Label == "Constantcase").Value);
+    }
+
+    public static void LongNumbersKeepTheirDigits()
+    {
+        const string json = "{\"a\":12345678901234567890123,\"b\":-98765432109876543210}";
+        Equal(json, StructuredJson.Minify(json));
+        Equal(json, StructuredJson.Format(json, 0));
+        Equal("a: 12345678901234567890123\nb: -98765432109876543210\n", StructuredTextConverter.JsonToYaml(json));
+        Equal("{\n  \"a\": 12345678901234567890123\n}", StructuredTextConverter.YamlToJson("a: 12345678901234567890123"));
+        Equal("a: 12345678901234567890123\n", StructuredTextConverter.FormatYaml("a:   12345678901234567890123"));
+        Equal("a: \"12345678901234567890123\"\n", StructuredTextConverter.JsonToYaml("{\"a\":\"12345678901234567890123\"}"));
+        Equal(true, XmlJsonConverter.JsonToXml("{\"a\":{\"_text\":12345678901234567890123}}").Contains(">12345678901234567890123<", StringComparison.Ordinal));
+        Equal(true, System.Text.Json.JsonSerializer.Serialize(StructuredJson.Diff("{a:12345678901234567890}", "{a:12345678901234567890}")).Contains("\"children\":[]", StringComparison.Ordinal));
+        Equal(true, System.Text.Json.JsonSerializer.Serialize(StructuredJson.Diff("{a:12345678901234567890}", "{a:12345678901234567891}")).Contains("\"oldValue\":12345678901234567890,\"value\":12345678901234567891", StringComparison.Ordinal));
+        // A TOML number has 64 bits.
+        Throws<FormatException>(() => StructuredTextConverter.JsonToToml(json), "TOML");
+    }
+
+    public static void YamlReadsNumbersAndKeysAsYaml12Does()
+    {
+        Equal("{\n  \"a\": \"1_000\"\n}", StructuredTextConverter.YamlToJson("a: 1_000"));
+        Equal("a: 1_000\n", StructuredTextConverter.FormatYaml("a:  1_000"));
+        Equal("a: \"1_000\"\n", StructuredTextConverter.JsonToYaml("{\"a\":\"1_000\"}"));
+        Equal("{\n  \"a\": null,\n  \"b\": [\n    null\n  ]\n}", StructuredTextConverter.YamlToJson("a: .inf\nb: [.nan]"));
+        foreach (var yaml in new[] { "? [a]\n: 1", "? {a: 1}\n: 1" })
+        {
+            Throws<FormatException>(() => StructuredTextConverter.YamlToJson(yaml), yaml);
+            Throws<FormatException>(() => StructuredTextConverter.FormatYaml(yaml), yaml);
+        }
+    }
+
+    public static void XmlFormattingKeepsEverything()
+    {
+        Equal("<a>\n  <!-- c -->\n  <b/>\n  <c>x</c>\n</a>", XmlFormatter.Format("<a><!-- c --><b/><c>x</c></a>"));
+        Equal("<a>x<!-- c --><b/></a>", XmlFormatter.Format("<a>x<!-- c --><b/></a>"));
+        Equal("<?xml-stylesheet href=\"a.xsl\"?>\n<a>\n  <?go now?>\n  <b/>\n</a>", XmlFormatter.Format("<?xml-stylesheet href=\"a.xsl\"?><a><?go now?><b/></a>"));
+        Equal("<a>x<?go?></a>", XmlFormatter.Format("<a>x<?go?></a>"));
+        Equal("<a>\n  <![CDATA[1 < 2]]>\n</a>", XmlFormatter.Format("<a><![CDATA[1 < 2]]></a>", 2, false));
+    }
+
+    public static void ColorNamesAreTheOnesInCss()
+    {
+        Equal("lightsteelblue", ColorConverter.Convert("#abc").Name);
+        var transparent = ColorConverter.Convert("transparent");
+        Equal(("#00000000", "transparent"), (transparent.Hex, transparent.Name));
+        Equal("#808080", ColorConverter.Convert("grey").Hex);
+        Equal("#2f4f4f", ColorConverter.Convert("DarkSlateGrey").Hex);
+        Equal("#8fbc8f", ColorConverter.Convert("darkseagreen").Hex);
+        foreach (var name in new[] { "activecaption", "buttonhighlight", "0" }) Throws<FormatException>(() => ColorConverter.Convert(name), name);
+    }
+
+    public static void SubnetTakesAMask()
+    {
+        Equal("192.168.1.0/24", Ipv4Tools.CalculateSubnet("192.168.1.1/255.255.255.0").Cidr);
+        Equal(0, Ipv4Tools.CalculateSubnet("1.2.3.4/0.0.0.0").PrefixLength);
+        Equal(32, Ipv4Tools.CalculateSubnet("1.2.3.4/255.255.255.255").PrefixLength);
+        foreach (var wrong in new[] { "1.2.3.4/255.0.255.0", "1.2.3.4/x", "1.2.3.4/", "1.2.3.4/33", "1.2.3.4/-1" })
+            Throws<ArgumentException>(() => Ipv4Tools.CalculateSubnet(wrong), wrong);
+    }
+
+    public static void UrlsAreReadAsBrowsersDo()
+    {
+        var mail = UrlParser.Parse("mailto:a@b.c?subject=x");
+        Equal(("mailto:", "", "", "a@b.c", "?subject=x"), (mail.Protocol, mail.Hostname, mail.Username, mail.Pathname, mail.Search));
+        Equal("+15551234567", UrlParser.Parse("tel:+15551234567").Pathname);
+        Equal("xn--mnchen-3ya.de", UrlParser.Parse("https://münchen.de/").Hostname);
+        Equal("[2001:db8::1]", UrlParser.Parse("https://[2001:db8::1]:8443/").Hostname);
+        Equal(("", "/C:/a.txt"), (UrlParser.Parse("file:///C:/a.txt").Hostname, UrlParser.Parse("file:///C:/a.txt").Pathname));
+        foreach (var wrong in new[] { "C:\\a.txt", "example.com", "https://", "" }) Throws<ArgumentException>(() => UrlParser.Parse(wrong), wrong);
+    }
+
+    public static void BrowserEnginesAreTheRealOnes()
+    {
+        static string Engine(string agent) { var engine = UserAgentParser.Parse(agent).Engine; return $"{engine["name"]} {engine["version"]}"; }
+        const string webKit = "AppleWebKit/537.36 (KHTML, like Gecko)";
+        Equal("Blink 143.0.0.0", Engine($"Mozilla/5.0 (Linux; Android 10; K) {webKit} Chrome/143.0.0.0 Mobile Safari/537.36"));
+        Equal("Blink 143.0.0.0", Engine($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {webKit} Chrome/143.0.0.0 Safari/537.36 OPR/125.0.0.0"));
+        Equal("Blink 143.0.0.0", Engine($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {webKit} Chrome/143.0.0.0 Safari/537.36 Edg/143.0.3650.80"));
+        Equal("EdgeHTML 18.19045", Engine($"Mozilla/5.0 (Windows NT 10.0; Win64; x64) {webKit} Chrome/64.0.3282.140 Safari/537.36 Edge/18.19045"));
+        Equal("WebKit 605.1.15", Engine("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1"));
+        Equal("Presto 2.12.388", Engine("Opera/9.80 (Windows NT 6.1; WOW64) Presto/2.12.388 Version/12.18"));
+    }
+
     public static void WellKnownPasswordsAreWeak()
     {
         foreach (var password in new[] { "P@ssw0rd123!", "password", "Password1", "Welcome2026!", "Qwerty123", "12345678901234567890", "aaaaaaaaaaaaaaaaaaaa", "abcdefghijklmnop", "Adm1n!!", "letmein" })

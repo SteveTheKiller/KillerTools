@@ -1,13 +1,13 @@
 First-party C# source is under MPL 2.0. Embedded third-party data, fonts, JavaScript and dependencies retain their respective upstream terms.
 
-- The MAC vendor data is from [oui-data 2.1.44](https://www.npmjs.com/package/oui-data/v/2.1.44). See [its license](OUI-DATA-LICENSE.txt).
+- The MAC vendor data is from [oui-data 2.1.90](https://www.npmjs.com/package/oui-data/v/2.1.90). See [its license](OUI-DATA-LICENSE.txt).
 - The long dice wordlist is attributed to the [Electronic Frontier Foundation](https://www.eff.org/dice). The embedded copy retains the words and omits the numeric roll columns.
-- The FIGlet archive preserves the individual font headers and author notices. Font terms are specific to each font.
+- The FIGlet fonts are from [figlet 1.13.0](https://www.npmjs.com/package/figlet/v/1.13.0). The archive preserves the individual font headers and author notices. Font terms are specific to each font.
 - BIP39 wordlists are distributed as data under their upstream terms. The MPL notice applies to the C# implementation.
 
-## SQL Formatter 15.9.0
+## SQL Formatter 15.10.0
 
-https://github.com/sql-formatter-org/sql-formatter/tree/v15.9.0
+https://github.com/sql-formatter-org/sql-formatter/tree/v15.10.0
 
 The MIT License (MIT)
 

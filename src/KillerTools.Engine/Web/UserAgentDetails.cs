@@ -45,7 +45,10 @@ public static partial class UserAgentParser
     private static Dictionary<string, string> Engine(string userAgent, IReadOnlyDictionary<string, string> browser)
     {
         var name = browser.GetValueOrDefault("name");
-        if (name is "Chrome" or "Chromium" or "Edge" or "Opera") return Named("Blink", browser.GetValueOrDefault("version"));
+        // Every browser built on Chromium names the Chrome version its engine has. The first Edge does too, with an engine of its own.
+        if (Match(userAgent, @"\bEdge/([\d.]+)") is { Length: > 0 } edgeHtml) return Named("EdgeHTML", edgeHtml);
+        if (Match(userAgent, @"Chrome/([\d.]+)") is { Length: > 0 } blink) return Named("Blink", blink);
+        if (Match(userAgent, @"Presto/([\d.]+)") is { Length: > 0 } presto) return Named("Presto", presto);
         if (name == "Firefox") return Named("Gecko", Match(userAgent, @"rv:([\d.]+)"));
         if (userAgent.Contains("AppleWebKit/", StringComparison.Ordinal)) return Named("WebKit", Match(userAgent, @"AppleWebKit/([\d.]+)"));
         if (userAgent.Contains("Trident/", StringComparison.Ordinal)) return Named("Trident", Match(userAgent, @"Trident/([\d.]+)"));

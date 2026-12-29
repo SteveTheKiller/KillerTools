@@ -20,7 +20,7 @@ public static partial class ColorConverter
     private readonly record struct Rgba(double R, double G, double B, double A = 1);
     private static readonly (string Name, Rgba Value)[] Names = Enum.GetValues<KnownColor>()
         .Select(value => (value.ToString().ToLowerInvariant(), FromColor(Color.FromKnownColor(value))))
-        .Where(value => value.Item2.A > 0)
+        .Where(value => value.Item2.A > 0 && !Color.FromName(value.Item1).IsSystemColor)
         .ToArray();
 
     public static ColorConversion Convert(string input)
@@ -52,8 +52,10 @@ public static partial class ColorConverter
         if (HwbRegex().Match(value) is { Success: true } hwb) return FromHwb(Angle(hwb, 1, 2), Number(hwb, 3), Number(hwb, 4), Alpha(hwb, 5, 6));
         if (LchRegex().Match(value) is { Success: true } lch) return FromLch(Number(lch, 1), Number(lch, 2), Angle(lch, 3, 4), Alpha(lch, 5, 6));
         if (CmykRegex().Match(value) is { Success: true } cmyk) return FromCmyk(Percent(cmyk, 1, 2), Percent(cmyk, 3, 4), Percent(cmyk, 5, 6), Percent(cmyk, 7, 8), Alpha(cmyk, 9, 10));
-        var named = Color.FromName(value);
-        return named.IsKnownColor || value.Equals("transparent", StringComparison.OrdinalIgnoreCase) ? FromColor(named) : null;
+        if (value.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return new(0, 0, 0, 0);
+        // CSS takes both spellings of gray, and Windows' own colors, such as ActiveCaption, aren't CSS names.
+        var named = Color.FromName(value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase));
+        return named is { IsKnownColor: true, IsSystemColor: false } ? FromColor(named) : null;
     }
 
     private static Rgba ParseHex(string value)

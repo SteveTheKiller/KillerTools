@@ -50,7 +50,7 @@ public static class SqlFormatter
 
         public FormatterRuntime()
         {
-            using var stream = EmbeddedCatalog.OpenBrotliBase64("KillerTools.Engine.Data.sql-formatter-15.9.0.br64");
+            using var stream = EmbeddedCatalog.OpenBrotliBase64("KillerTools.Engine.Data.sql-formatter.br64");
             using var reader = new StreamReader(stream);
             var source = reader.ReadToEnd();
             _engine = new JavaScriptEngine(options =>

@@ -36,6 +36,14 @@
 - Meta tags name the field they don't know and list the ones they take.
 - Meta tags write article, book, profile, music and video fields under their own names, such as `article:author` and not `og:article:author`.
 - Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named, such as EST. IPv6 addresses are shown, and a reply or bounce address on another domain is pointed out.
+- Whole numbers longer than 19 digits keep every digit in JSON and YAML.
+- YAML reads `1_000` as text and `.inf` converts to null in JSON, and a list used as a key is refused with a reason.
+- XML formatting keeps processing instructions and CDATA, and a comment no longer puts everything on one line.
+- Color names are the CSS ones, including both spellings of gray, and `transparent` is `#00000000`.
+- The subnet calculator takes a mask, such as `192.168.1.1/255.255.255.0`.
+- The URL parser reads `mailto:`, `tel:` and `file:` addresses, and shows international host names the way browsers send them.
+- User agents show the real browser engine, such as Blink for Chrome on Android.
+- Word counts ignore spaces around the text, and ß becomes SS in capitals.
 - Text to binary writes letters outside ASCII as UTF-8, so é is `11000011 10101001`, and reads them back.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
@@ -67,6 +75,7 @@
 ### Added
 
 - DNS lookup can ask Cloudflare, Google and AdGuard for the same record and say whether they agree.
+- Fifteen more ASCII text fonts, and the MAC vendor list and SQL Formatter are current as of December 2026.
 - YAML with aliases and merge keys, such as `<<: *defaults`, converts to JSON and TOML.
 - The math evaluator takes remainders, such as `17 % 5`, and negative exponents, such as `2^-3`.
 - An SPF record's own DNS lookups can be counted, because receivers stop after ten.

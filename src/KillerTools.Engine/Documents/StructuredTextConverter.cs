@@ -23,6 +23,7 @@ public static partial class StructuredTextConverter
         .WithAttemptingUnquotedStringTypeDeserialization()
         .WithDuplicateKeyChecking()
         .WithNodeDeserializer(new BareWordReader(), where => where.OnTop())
+        .WithNodeDeserializer(new NumberReader(), where => where.OnTop())
         .Build();
     private static readonly ISerializer YamlSerializer = new SerializerBuilder()
         .DisableAliases()
@@ -40,7 +41,11 @@ public static partial class StructuredTextConverter
     [GeneratedRegex(@"^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?\z", RegexOptions.CultureInvariant)]
     private static partial Regex ClockLike();
 
-    private static bool IsMisreadByYaml11(string text) => Yaml11Words.Contains(text) || ClockLike().IsMatch(text);
+    // And they skip the _ in 1_000.
+    [GeneratedRegex(@"^[-+]?\.?[0-9][0-9a-fA-FxXoO_.+-]*_[0-9a-fA-F_.+-]*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex UnderscoreNumber();
+
+    private static bool IsMisreadByYaml11(string text) => Yaml11Words.Contains(text) || ClockLike().IsMatch(text) || UnderscoreNumber().IsMatch(text);
 
     // While YAML is formatted: the text above that had no quotes in it, which then gets none.
     // It is told apart by instance, because the same word can stand in the file both ways.
@@ -103,9 +108,19 @@ public static partial class StructuredTextConverter
         return Normalize(aliases ? YamlDeserializer.Deserialize<object>(YamlAliases.Resolve(new Parser(new StringReader(text)))) : YamlDeserializer.Deserialize<object>(text));
     }
     private static object ParseToml(string text) => Normalize(TomlSerializer.Deserialize<TomlTable>(text))!;
-    private static string ToJson(object? value) => JsonSerializer.Serialize(value, JsonOptions).Replace("\r\n", "\n", StringComparison.Ordinal);
+    private static string ToJson(object? value) => JsonSerializer.Serialize(WithoutInfinity(value), JsonOptions).Replace("\r\n", "\n", StringComparison.Ordinal);
     private static string ToYaml(object? value) => YamlSerializer.Serialize(value).Replace("\r\n", "\n", StringComparison.Ordinal);
     private static string ToToml(object? value) => TomlSerializer.Serialize(ToTomlValue(value)).Trim();
+
+    // JSON has no infinity and no "not a number".
+    private static object? WithoutInfinity(object? value) => value switch
+    {
+        double number when !double.IsFinite(number) => null,
+        float number when !float.IsFinite(number) => null,
+        Dictionary<string, object?> dictionary => dictionary.ToDictionary(item => item.Key, item => WithoutInfinity(item.Value), StringComparer.Ordinal),
+        List<object?> list => list.Select(WithoutInfinity).ToList(),
+        _ => value,
+    };
 
     private static object? SortKeys(object? value) => value switch
     {
@@ -119,13 +134,18 @@ public static partial class StructuredTextConverter
         // JSON has no date type, and serializing the object would write out its properties.
         TomlDateTime date => date.ToString(),
         TomlTable table => table.ToDictionary(entry => entry.Key, entry => Normalize(entry.Value), StringComparer.Ordinal),
-        IDictionary dictionary => dictionary.Keys.Cast<object?>().ToDictionary(key => key?.ToString() ?? string.Empty, key => Normalize(dictionary[key!]), StringComparer.Ordinal),
+        IDictionary dictionary => dictionary.Keys.Cast<object?>().ToDictionary(KeyText, key => Normalize(dictionary[key!]), StringComparer.Ordinal),
         IEnumerable sequence when value is not string => sequence.Cast<object?>().Select(Normalize).ToList(),
         _ => value,
     };
 
+    private static string KeyText(object? key) => key is string or not IEnumerable
+        ? key?.ToString() ?? string.Empty
+        : throw new FormatException("YAML with a list or a mapping as a key can't be converted or formatted.");
+
     private static object? ToTomlValue(object? value) => value switch
     {
+        LongNumber number => throw new FormatException($"TOML can't hold the number {number}, because its whole numbers have 64 bits."),
         Dictionary<string, object?> dictionary => ToTomlTable(dictionary),
         List<object?> list => ToTomlArray(list),
         _ => value,
@@ -143,6 +163,25 @@ public static partial class StructuredTextConverter
         var array = new TomlArray();
         foreach (var value in values) array.Add(ToTomlValue(value)!);
         return array;
+    }
+
+    // YAML 1.2 has no _ in numbers, and a number longer than 64 bits keeps its digits.
+    private sealed class NumberReader : INodeDeserializer
+    {
+        public bool Deserialize(IParser reader, Type expectedType, Func<IParser, Type, object?> nestedObjectDeserializer, out object? value, ObjectDeserializer rootDeserializer)
+        {
+            value = null;
+            if (!reader.Accept<YamlDotNet.Core.Events.Scalar>(out var scalar) || scalar.Style != ScalarStyle.Plain || !scalar.Tag.IsEmpty) return false;
+            value = LongNumber.Read(scalar.Value);
+            if (value is null && UnderscoreNumber().IsMatch(scalar.Value))
+            {
+                value = new string(scalar.Value.AsSpan());
+                _bareWords?.Add(value);
+            }
+            if (value is null) return false;
+            reader.MoveNext();
+            return true;
+        }
     }
 
     // Notes the bare words that YAML 1.2 reads as text, and leaves everything else to the readers after it.

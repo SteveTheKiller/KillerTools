@@ -20,7 +20,7 @@ public static class XmlFormatter
         foreach (var node in document.Nodes())
         {
             if (node is XElement element) WriteElement(output, element, 0, indentSize, collapseContent);
-            else if (node is XComment comment) output.Append("<!--").Append(comment.Value).Append("-->\n");
+            else WriteExpanded(output, node, 0, indentSize);
         }
         return SafeXml.BoundedOutput(output.ToString().TrimEnd('\n'));
     }
@@ -37,7 +37,7 @@ public static class XmlFormatter
             output.Append("/>\n");
             return;
         }
-        if (collapseContent && nodes.Any(node => node is not XElement))
+        if (collapseContent && nodes.Any(node => node is XText))
         {
             output.Append('>');
             foreach (var node in nodes) WriteCompact(output, node);
@@ -76,6 +76,9 @@ public static class XmlFormatter
             case XComment comment:
                 output.Append("<!--").Append(comment.Value).Append("-->");
                 break;
+            case XProcessingInstruction instruction:
+                output.Append(instruction);
+                break;
             case XText text:
                 output.Append(EscapeText(text.Value));
                 break;
@@ -85,8 +88,9 @@ public static class XmlFormatter
     private static void WriteExpanded(StringBuilder output, XNode node, int depth, int indentSize)
     {
         var indent = new string(' ', depth * indentSize);
-        if (node is XText text) output.Append(indent).Append(EscapeText(text.Value.Trim())).Append('\n');
-        else if (node is XCData cdata) output.Append(indent).Append("<![CDATA[").Append(cdata.Value).Append("]]>\n");
+        if (node is XCData cdata) output.Append(indent).Append("<![CDATA[").Append(cdata.Value).Append("]]>\n");
+        else if (node is XText text && !string.IsNullOrWhiteSpace(text.Value)) output.Append(indent).Append(EscapeText(text.Value.Trim())).Append('\n');
+        else if (node is XProcessingInstruction instruction) output.Append(indent).Append(instruction).Append('\n');
         else if (node is XComment comment) output.Append(indent).Append("<!--").Append(comment.Value).Append("-->\n");
     }
 

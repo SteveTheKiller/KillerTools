@@ -15,10 +15,10 @@ public static partial class CaseConverter
         return
         [
             new("Lowercase", input.ToLower(CultureInfo.CurrentCulture)),
-            new("Uppercase", input.ToUpper(CultureInfo.CurrentCulture)),
+            new("Uppercase", SharpS(input).ToUpper(CultureInfo.CurrentCulture)),
             new("Camelcase", lower.Length == 0 ? "" : lower[0] + string.Concat(lower.Skip(1).Select(Capital))),
             new("Capitalcase", string.Join(" ", lower.Select(Capital))),
-            new("Constantcase", string.Join("_", lower).ToUpperInvariant()),
+            new("Constantcase", SharpS(string.Join("_", lower)).ToUpperInvariant()),
             new("Dotcase", string.Join(".", lower)),
             new("Headercase", string.Join("-", lower.Select(Capital))),
             new("Nocase", string.Join(" ", lower)),
@@ -30,6 +30,9 @@ public static partial class CaseConverter
             new("Mockingcase", string.Concat(input.Select((character, index) => index % 2 == 0 ? char.ToUpper(character, CultureInfo.CurrentCulture) : char.ToLower(character, CultureInfo.CurrentCulture)))),
         ];
     }
+
+    // .NET leaves the letter as it is, because its capital has two letters.
+    private static string SharpS(string text) => text.Replace("ß", "SS", StringComparison.Ordinal);
 
     private static string[] Words(string input)
     {

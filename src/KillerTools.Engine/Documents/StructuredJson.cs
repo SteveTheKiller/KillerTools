@@ -237,6 +237,7 @@ public static class StructuredJson
             }
             var signed = sign < 0 ? "-" + token : token;
             if (long.TryParse(signed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer)) return integer;
+            if (LongNumber.Read(signed) is { } digits) return digits;
             if (double.TryParse(signed, NumberStyles.Float, CultureInfo.InvariantCulture, out var floating)) return floating == 0 ? 0d : floating;
             throw Invalid();
         }

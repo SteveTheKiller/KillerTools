@@ -4,13 +4,14 @@
 //   & <site>\node_modules\.bin\tsx.cmd scripts\Sync-SiteCatalogs.mts <site>           writes the files
 //   & <site>\node_modules\.bin\tsx.cmd scripts\Sync-SiteCatalogs.mts <site> --check   fails on drift
 //
-// .br64 files are Brotli-compressed JSON stored as base64 in 120-character lines.
+// .br64 files are Brotli-compressed JSON stored as base64 in 120-character lines. The FIGlet
+// fonts are a zip archive and SQL Formatter is a script, both from the site's installed packages.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync, constants, crc32, deflateRawSync } from 'node:zlib';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
@@ -84,6 +85,56 @@ for (const output of outputs) {
   }
 }
 
+// The same fonts always give the same archive: sorted by name, without dates.
+const zip = (files: { name: string, body: Buffer }[]) => {
+  const entries: Buffer[] = [];
+  const directory: Buffer[] = [];
+  let offset = 0;
+  for (const { name, body } of files) {
+    const packed = deflateRawSync(body, { level: 9 });
+    const title = Buffer.from(name, 'utf8');
+    // Version 2.0, UTF-8 names, deflate, 1980-01-01.
+    const shared = Buffer.alloc(26);
+    [20, 0x0800, 8, 0, 0x21].forEach((value, index) => shared.writeUInt16LE(value, index * 2));
+    shared.writeUInt32LE(crc32(body), 10);
+    shared.writeUInt32LE(packed.length, 14);
+    shared.writeUInt32LE(body.length, 18);
+    shared.writeUInt16LE(title.length, 22);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(offset, 10);
+    entries.push(Buffer.from('PK\x03\x04', 'latin1'), shared, title, packed);
+    directory.push(Buffer.from('PK\x01\x02\x14\x00', 'latin1'), shared, place, title);
+    offset += 4 + shared.length + title.length + packed.length;
+  }
+  const index = Buffer.concat(directory);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(index.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...entries, index, end]);
+};
+const packages = resolve(site, 'node_modules');
+const fontFolder = resolve(packages, 'figlet/fonts');
+const fonts = zip(readdirSync(fontFolder).filter(file => file.endsWith('.flf')).sort()
+  .map(name => ({ name, body: readFileSync(resolve(fontFolder, name)) })));
+const formatter = readFileSync(resolve(packages, 'sql-formatter/dist/sql-formatter.min.cjs'), 'utf8').replace(/\n?\/\/# sourceMappingURL=.*\s*$/, '');
+const inLines = (bytes: Buffer) => `${bytes.toString('base64').match(/.{1,120}/g)!.join('\n')}\n`;
+for (const { file, bytes, unpack } of [
+  { file: 'figlet-fonts.zip.br64', bytes: fonts, unpack: (packed: Buffer) => packed },
+  { file: 'sql-formatter.br64', bytes: Buffer.from(formatter, 'utf8'), unpack: (packed: Buffer) => brotliDecompressSync(packed) },
+]) {
+  const path = resolve(data, file);
+  if (existsSync(path) && unpack(Buffer.from(readFileSync(path, 'utf8'), 'base64')).equals(bytes)) {
+    continue;
+  }
+  drift.push(file);
+  if (!check) {
+    writeFileSync(path, inLines(file.includes('.zip.') ? bytes :brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })));
+  }
+}
+
 const expected = new Set(locales);
 const packLocales = readdirSync(data).flatMap(file => /^reference-(.+)\.br64$/.exec(file)?.[1] ?? []);
 const stale = packLocales.filter(locale => !expected.has(locale));
@@ -98,7 +149,7 @@ if (!isDeepStrictEqual(engineLocales, locales)) {
 }
 
 if (drift.length === 0) {
-  console.log(`Site catalogs in sync: ${outputs.length} files, ${locales.length} languages.`);
+  console.log(`Site catalogs in sync: ${outputs.length + 2} files, ${locales.length} languages.`);
 }
 else if (check) {
   console.error(`Engine catalogs differ from the KillerTools website:\n  ${drift.join('\n  ')}\nRun scripts\\Sync-SiteCatalogs.mts to regenerate them.`);

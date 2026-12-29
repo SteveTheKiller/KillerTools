@@ -100,6 +100,14 @@ var checks = new (string Name, Action Run)[]
     ("Markdown has tables", UtilityAnswerChecks.MarkdownHasTables),
     ("a meta tag error names the field", UtilityAnswerChecks.MetaTagErrorNamesTheField),
     ("text tools read the way people do", UtilityAnswerChecks.TextToolsReadTheWayPeopleDo),
+    ("spaces are not words", UtilityAnswerChecks.SpacesAreNotWords),
+    ("long numbers keep their digits", UtilityAnswerChecks.LongNumbersKeepTheirDigits),
+    ("YAML 1.2 numbers and keys", UtilityAnswerChecks.YamlReadsNumbersAndKeysAsYaml12Does),
+    ("XML formatting keeps everything", UtilityAnswerChecks.XmlFormattingKeepsEverything),
+    ("color names are the ones in CSS", UtilityAnswerChecks.ColorNamesAreTheOnesInCss),
+    ("a subnet takes a mask", UtilityAnswerChecks.SubnetTakesAMask),
+    ("URLs are read as browsers do", UtilityAnswerChecks.UrlsAreReadAsBrowsersDo),
+    ("browser engines are the real ones", UtilityAnswerChecks.BrowserEnginesAreTheRealOnes),
     ("password generation", CheckPasswordGeneration),
     ("BIP39", CheckBip39),
     ("bounded math", CheckBoundedMath),
@@ -275,7 +283,9 @@ static void CheckAsciiArt()
 {
     Equal("  _   _ _ \n | | | (_)\n | |_| | |\n |  _  | |\n |_| |_|_|\n          ", AsciiArt.Draw("Hi"));
     Equal("Ⓚⓘⓛⓛⓔⓡ", AsciiArt.Draw("Killer", "Circle", 20));
-    Equal(317, AsciiArt.FontNames().Count);
+    Equal(332, AsciiArt.FontNames().Count);
+    foreach (var font in AsciiArt.FontNames().Where(name => name.All(character => char.IsAsciiLetterOrDigit(character) || character is ' ' or '-' or '_' or '\'')))
+        Equal(true, AsciiArt.Draw("Ab1", font, 200).Length > 0);
     Throws<ArgumentException>(() => AsciiArt.Draw("test", "../font"));
     Throws<ArgumentOutOfRangeException>(() => AsciiArt.Draw("test", "Standard", 19));
 }
@@ -1295,7 +1305,7 @@ static void CheckTextStatistics()
     Equal(new TextStatisticsResult(0, 0, 0, 0), TextStatistics.Calculate(string.Empty));
     Equal(new TextStatisticsResult(11, 2, 1, 11), TextStatistics.Calculate("hello world"));
     Equal(new TextStatisticsResult(4, 2, 2, 5), TextStatistics.Calculate("a\r\né"));
-    Equal(new TextStatisticsResult(3, 3, 1, 3), TextStatistics.Calculate(" a "));
+    Equal(new TextStatisticsResult(3, 1, 1, 3), TextStatistics.Calculate(" a "));
 }
 
 static void CheckUnicodeEntities()

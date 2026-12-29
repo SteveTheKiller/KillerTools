@@ -52,11 +52,7 @@ public static class Ipv4Tools
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
         var parts = address.Trim().Split('/', 2);
         var ip = Parse(parts[0]);
-        var prefix = parts.Length == 1 ? 32 : int.Parse(parts[1], CultureInfo.InvariantCulture);
-        if (prefix is < 0 or > 32)
-        {
-            throw new ArgumentException("The prefix length must be from 0 through 32.");
-        }
+        var prefix = parts.Length == 1 ? 32 : PrefixLength(parts[1].Trim());
 
         var mask = PrefixMask(prefix);
         var network = ip & mask;
@@ -76,6 +72,20 @@ public static class Ipv4Tools
             Format(last),
             size <= 2 ? null : Format(broadcast),
             GetClass(network));
+    }
+
+    // What follows the slash: 24, or the mask 255.255.255.0.
+    private static int PrefixLength(string value)
+    {
+        if (value.Contains('.'))
+        {
+            var mask = Parse(value);
+            var length = System.Numerics.BitOperations.PopCount(mask);
+            return mask == PrefixMask(length) ? length : throw new ArgumentException("A subnet mask is ones followed by zeros, such as 255.255.255.0.");
+        }
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var prefix) && prefix <= 32
+            ? prefix
+            : throw new ArgumentException("The prefix length must be from 0 through 32.");
     }
 
     private static uint Parse(string value)
