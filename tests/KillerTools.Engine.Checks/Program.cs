@@ -461,7 +461,7 @@ static void CheckCaseConversions()
 
 static void CheckGroupPolicyLookup()
 {
-    Equal(434, GroupPolicyLookup.Count);
+    Equal(438, GroupPolicyLookup.Count);
     var policies = GroupPolicyLookup.Search("", int.MaxValue);
     Equal("", string.Join(", ", policies.Where(policy => !policy.Registry.StartsWith("N/A", StringComparison.OrdinalIgnoreCase)).GroupBy(policy => policy.Registry, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key)));
 
@@ -484,6 +484,13 @@ static void CheckGroupPolicyLookup()
         (@"\DNSClient\EnableMDNS", "0"),
         (@"\DNSClient\EnableNetbios", "0 (Disable NetBIOS name resolution)"),
         (@"\WebClient\Start", "4"),
+        // Microsoft strongly discourages 1, it gives every user administrator rights.
+        (@"\Windows\Installer\AlwaysInstallElevated", "0"),
+        // The value names are in word16.admx (5568.1000) and AppHVSI.admx (Windows 11 23H2 V2).
+        (@"\Office\16.0\Word\Security\VBAWarnings", "4"),
+        (@"\AppHVSI\AllowAppHVSI_ProviderSet", "1"),
+        (@"\AppHVSI\AppHVSIClipboardSettings", "0"),
+        (@"\AppHVSI\AppHVSIPrintingSettings", "0"),
     })
     {
         Equal((value, recommended), (value, policies.SingleOrDefault(policy => policy.Registry.EndsWith(value, StringComparison.Ordinal))?.RecommendedValue ?? "missing"));
