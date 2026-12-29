@@ -30,6 +30,86 @@ internal static class UtilityAnswerChecks
         // A receiver gives up on a record at its eleventh DNS lookup.
         EmailRecords.BuildSpf(Enumerable.Range(1, 10).Select(number => $"include:s{number}.example.com"), [], "-all");
         Throws<FormatException>(() => EmailRecords.BuildSpf(Enumerable.Range(1, 11).Select(number => $"include:s{number}.example.com"), [], "-all"), "eleven lookups");
+
+        // Addresses cost no lookup. What an include looks up itself isn't known here.
+        Equal(0, EmailRecords.CountSpfLookups(EmailRecords.BuildSpf([], ["203.0.113.45", "2001:db8::1"], "-all")));
+        Equal(5, EmailRecords.CountSpfLookups(EmailRecords.BuildSpf(["a", "mx:mail.example.com", "mx/24", "exists:%{i}.spf.example.com", "Microsoft 365"], ["203.0.113.45"], "-all")));
+    }
+
+    public static void MathHasRemaindersAndNegativePowers()
+    {
+        foreach (var (expression, value) in new[]
+        {
+            ("17 % 5", 2d), ("5.5 % 2", 1.5), ("10 % 4 * 3", 6d), ("2 * 7 % 4", 2d), ("1 + 7 % 4", 4d),
+            // The remainder has the sign of the divisor, as on the website.
+            ("-17 % 5", 3d), ("17 % -5", -3d),
+            ("2^-3", 0.125), ("2^+3", 8d), ("2 ^ - 3 * 8", 1d), ("-2^2", -4d), ("(-2)^-1", -0.5),
+        })
+            Equal((expression, value), (expression, BoundedMath.Evaluate(expression)));
+        foreach (var expression in new[] { "5 % 0", "17 %", "% 5", "2^-13", "2^--13", "0^-1", "2^-(3)", "2^" })
+            Throws<FormatException>(() => BoundedMath.Evaluate(expression), expression);
+    }
+
+    public static void EmailHopsHaveIpv6AndZoneNames()
+    {
+        EmailHop Hop(string received) => EmailHeaderParser.Parse("Received: " + received).Hops.Single();
+        const string Time = "; Tue, 29 Dec 2026 10:00:05 +0000";
+        foreach (var (received, ip) in new[]
+        {
+            ("from mail.example.org ([2001:db8::1]) by mx.example.com", "2001:db8::1"),
+            ("from mail.example.org (mail.example.org [IPv6:2001:db8::1]) by mx.example.com", "2001:db8::1"),
+            // Exchange writes both ends in plain parentheses, and the sender's comes first.
+            ("from a.example.org (2001:db8:0:1::10) by mx.example.com (2001:db8:0:2::20) with Microsoft SMTP Server", "2001:db8:0:1::10"),
+            ("from mail.example.org (mail.example.org [192.0.2.5]) by mx.example.com (2001:db8::2)", "192.0.2.5"),
+            ("from mail.example.org (192.0.2.5) by mx.example.com", "192.0.2.5"),
+            ("from mail.example.org ([12:30:45]) by mx.example.com (Postfix)", ""),
+        })
+            Equal((received, ip, "mx.example.com"), (received, Hop(received + Time).Ip, Hop(received + Time).By));
+
+        // Mail programs of the eighties and some of today's write the zone as a name.
+        foreach (var (zone, delay) in new[] { ("EST", "+10s"), ("CST", "-3590s"), ("PST", "-10790s"), ("EDT", "+3610s"), ("CDT", "+10s"), ("MST", "-7190s"), ("MDT", "-3590s"), ("PDT", "-7190s"), ("UT", "+18010s"), ("UTC", "+18010s"), ("GMT", "+18010s"), ("+0000", "+18010s"), ("XYZ", "") })
+        {
+            var parsed = EmailHeaderParser.Parse($"Received: from b.example.org by c.example.org; Wed, 1 Jan 2025 07:00:10 -0500\nReceived: from a.example.org by b.example.org; Wed, 1 Jan 2025 07:00:00 {zone}");
+            Equal((zone, delay), (zone, parsed.Hops[0].Delay));
+            Equal($"Wed, 1 Jan 2025 07:00:00 {zone}", parsed.Hops[1].Timestamp);
+        }
+    }
+
+    public static void YamlMergeKeysAreMerged()
+    {
+        static string Json(string yaml) => System.Text.Json.Nodes.JsonNode.Parse(StructuredTextConverter.YamlToJson(yaml))!.ToJsonString();
+        Equal("""{"defaults":{"timeout":30},"service":{"timeout":30,"name":"api"}}""", Json("defaults: &def\n  timeout: 30\nservice:\n  <<: *def\n  name: api\n"));
+        // What the mapping says itself wins wherever it stands, and in a list the earlier mapping wins.
+        Equal("""{"a":{"x":1,"y":2},"b":{"x":9,"y":2}}""", Json("a: &a {x: 1, y: 2}\nb:\n  x: 9\n  <<: *a\n"));
+        Equal("""{"a":{"x":1,"y":2},"b":{"y":2,"x":9}}""", Json("a: &a {x: 1, y: 2}\nb:\n  <<: *a\n  x: 9\n"));
+        Equal("""{"a":{"x":1},"b":{"x":2,"y":3},"c":{"x":1,"y":3,"z":4}}""", Json("a: &a {x: 1}\nb: &b {x: 2, y: 3}\nc:\n  <<: [*a, *b]\n  z: 4\n"));
+        // One merge can stand on another, and the same alias works as a value.
+        Equal("""{"a":{"x":1},"b":{"x":1,"y":2},"c":{"x":1,"y":2},"d":{"x":1}}""", Json("a: &a {x: 1}\nb: &b\n  <<: *a\n  y: 2\nc:\n  <<: *b\nd: *a\n"));
+        // In quotes it is a key like any other.
+        Equal("{\n  \"<<\": 1\n}", StructuredTextConverter.YamlToJson("\"<<\": 1"));
+        Equal(true, StructuredTextConverter.YamlToToml("a: &a {x: 1}\nb: {<<: *a}\n").Contains("x = 1", StringComparison.Ordinal));
+        foreach (var yaml in new[] { "a: {<<: 5}", "a: &a [1]\nb: {<<: *a}", "a: *missing", "a: &a [*a]", "a: &a {<<: *a}", "a: {x: 1, x: 2}", "a: &a {x: 1}\nb: {<<: *a, y: 1, y: 2}" })
+            Throws<Exception>(() => StructuredTextConverter.YamlToJson(yaml), yaml);
+
+        // Ten lines that would grow into billions stop at the limit, and so do merges stacked the same way.
+        var merges = "a0: &a0 {k: [1, 2, 3, 4, 5, 6, 7, 8, 9]}\n" + string.Concat(Enumerable.Range(1, 12).Select(level => $"a{level}: &a{level} {{l: *a{level - 1}, m: *a{level - 1}, <<: *a{level - 1}, n: *a{level - 1}}}\n"));
+        // A key that is a list is never the same key twice, so these double at every level.
+        var listKeys = "a0: &a0 {? [k] : 1}\n" + string.Concat(Enumerable.Range(1, 40).Select(level => $"a{level}: &a{level} {{<<: [*a{level - 1}, *a{level - 1}]}}\n"));
+        var longText = $"a: &a {new string('x', 8_000)}\nb: [{string.Join(", ", Enumerable.Repeat("*a", 1_900))}]\n";
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var (yaml, what) in new[] { (merges, "stacked merges"), (listKeys, "stacked merges of list keys"), (longText, "a long text named many times") })
+            Throws<FormatException>(() => StructuredTextConverter.YamlToJson(yaml), what);
+        Equal(true, started.Elapsed < TimeSpan.FromSeconds(1));
+        // Formatting would replace the names with copies, so it still refuses them.
+        Throws<FormatException>(() => StructuredTextConverter.FormatYaml("a: &a {x: 1}\nb: {<<: *a}\n"), "formatting");
+    }
+
+    public static void BinaryIsUtf8()
+    {
+        Equal("11000011 10101001", AsciiBinary.Encode("é"));
+        foreach (var text in new[] { "", "Az", "é", "€50", "日本", "😀" }) Equal(text, AsciiBinary.Decode(AsciiBinary.Encode(text)));
+        // Bytes that aren't UTF-8 still read one letter each, as they always did.
+        Equal("é", AsciiBinary.Decode("11101001"));
     }
 
     public static void DmarcIsAlwaysValid()

@@ -32,6 +32,9 @@ public static partial class EmailRecords
         return string.Join(' ', ["v=spf1", .. senders, .. ipAddresses.Select(Address).Distinct(StringComparer.OrdinalIgnoreCase), enforcement]);
     }
 
+    /// <summary>The DNS lookups a record needs by itself. A receiver adds those of the records it includes, and gives up after ten.</summary>
+    public static int CountSpfLookups(string record) => LookupTerm().Count(record);
+
     public static string BuildDmarc(string policy, string subdomainPolicy, int percentage, IEnumerable<string> ruaEmails, IEnumerable<string> rufEmails, string adkim, string aspf)
     {
         if (!IsPolicy(policy)) throw new ArgumentException("The policy is reject, quarantine or none.", nameof(policy));
@@ -113,6 +116,7 @@ public static partial class EmailRecords
 
     [GeneratedRegex(@"[^\p{L}\p{N}]")] private static partial Regex NotNameCharacter();
     [GeneratedRegex(@"\A(?<name>include|exists|a|mx)(?::(?<domain>[^\s/]+))?(?:/(?<v4>[0-9]+))?(?://(?<v6>[0-9]+))?\z")] private static partial Regex Mechanism();
+    [GeneratedRegex(@"(?<!\S)[-+~?]?(?:(?:include|exists):|redirect=|(?:a|mx|ptr)(?=[:/\s]|\z))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex LookupTerm();
     [GeneratedRegex(@"%\{[slodiphcrtv][0-9]*r?[.\-+,/_=]*\}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Macro();
     [GeneratedRegex(@"\A(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+(?![0-9]+\z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DomainName();
     // An address can carry a size limit for its reports, such as !10m.

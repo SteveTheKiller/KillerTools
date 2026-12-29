@@ -4,12 +4,15 @@ using System.Text.RegularExpressions;
 
 namespace KillerTools.Engine.Text;
 
+/// <summary>Text as the bits of its UTF-8 bytes. For ASCII letters that is one byte each, the ASCII code itself.</summary>
 public static partial class AsciiBinary
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
     public static string Encode(string text, string separator = " ")
     {
         ArgumentNullException.ThrowIfNull(text);
-        return string.Join(separator, text.Select(value => Convert.ToString(value, 2).PadLeft(8, '0')));
+        return string.Join(separator, Encoding.UTF8.GetBytes(text).Select(value => Convert.ToString(value, 2).PadLeft(8, '0')));
     }
 
     public static string Decode(string binary)
@@ -21,12 +24,14 @@ public static partial class AsciiBinary
             throw new FormatException("Invalid binary string");
         }
 
-        var output = new StringBuilder(clean.Length / 8);
-        for (var index = 0; index < clean.Length; index += 8)
+        var bytes = new byte[clean.Length / 8];
+        for (var index = 0; index < bytes.Length; index++)
         {
-            output.Append((char)int.Parse(clean.AsSpan(index, 8), NumberStyles.BinaryNumber, CultureInfo.InvariantCulture));
+            bytes[index] = byte.Parse(clean.AsSpan(index * 8, 8), NumberStyles.BinaryNumber, CultureInfo.InvariantCulture);
         }
-        return output.ToString();
+        // Bytes that are no UTF-8 are one letter each, as other tools write é.
+        try { return StrictUtf8.GetString(bytes); }
+        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(bytes); }
     }
 
     [GeneratedRegex("[^01]")]

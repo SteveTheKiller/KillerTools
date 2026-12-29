@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 
 namespace KillerTools.Engine.Network;
@@ -59,7 +60,10 @@ public static partial class EmailHeaderParser
     private static string? EmptyToNull(string value) => value.Length == 0 ? null : value;
     private static string Email(string value) => AngleEmail().Match(value) is { Success: true } match ? match.Groups[1].Value.Trim() : value.Trim();
     private static string Domain(string value) => value.LastIndexOf('@') is var index && index >= 0 ? value[(index + 1)..].ToLowerInvariant() : string.Empty;
-    private static string Ip(string value) => BracketIp().Match(value) is { Success: true } bracket ? bracket.Groups[1].Value : BareIp().Match(value) is { Success: true } bare ? bare.Groups[1].Value : string.Empty;
+    // An address in brackets is the one the receiving server saw. Exchange writes IPv6 in parentheses instead.
+    private static string Ip(string value) => BracketIp().Matches(value).Select(match => match.Groups[1].Value).FirstOrDefault(IsAddress)
+        ?? BareIp().Matches(value).Select(match => match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value).FirstOrDefault(IsAddress) ?? string.Empty;
+    private static bool IsAddress(string value) => !value.Contains(':', StringComparison.Ordinal) || IPAddress.TryParse(value, out _);
 
     private static IReadOnlyList<EmailHop> Hops(string[] received)
     {
@@ -70,6 +74,11 @@ public static partial class EmailHeaderParser
             var timestamp = dateMatch.Success ? dateMatch.Groups[1].Value.Trim() : string.Empty;
             var plain = DateComment().Replace(timestamp, " ").Trim();
             var parseableTimestamp = plain.Length > 4 && plain[3] == ',' ? plain[4..].TrimStart() : plain;
+            // .NET knows no zone by name but GMT and Z. These are the names the mail standard has.
+            parseableTimestamp = ZoneName().Replace(parseableTimestamp, zone => zone.Value.ToUpperInvariant() switch
+            {
+                "EDT" => "-04:00", "EST" or "CDT" => "-05:00", "CST" or "MDT" => "-06:00", "MST" or "PDT" => "-07:00", "PST" => "-08:00", _ => "+00:00",
+            });
             DateTimeOffset? date = DateTimeOffset.TryParse(parseableTimestamp, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var parsed) ? parsed : null;
             var from = ReceivedFrom().Match(raw);
             var by = ReceivedBy().Match(raw);
@@ -119,12 +128,13 @@ public static partial class EmailHeaderParser
 
     [GeneratedRegex("\\r?\\n[ \\t]+")] private static partial Regex FoldedLine();
     [GeneratedRegex("<([^>]+)>")] private static partial Regex AngleEmail();
-    [GeneratedRegex("\\[(\\d{1,3}(?:\\.\\d{1,3}){3})\\]")] private static partial Regex BracketIp();
-    [GeneratedRegex("\\b(\\d{1,3}(?:\\.\\d{1,3}){3})\\b")] private static partial Regex BareIp();
+    [GeneratedRegex(@"\[(?:IPv6:)?(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:.]*:[0-9a-f:.]+)\]", RegexOptions.IgnoreCase)] private static partial Regex BracketIp();
+    [GeneratedRegex(@"\((?:IPv6:)?([0-9a-f:.]*:[0-9a-f:.]+)\)|\b(\d{1,3}(?:\.\d{1,3}){3})\b", RegexOptions.IgnoreCase)] private static partial Regex BareIp();
+    [GeneratedRegex(@"(?<=\d\s+)(?:UTC?|[ECMP][SD]T)\z", RegexOptions.IgnoreCase)] private static partial Regex ZoneName();
     // The name of the time zone, such as (PST), behind the offset.
     [GeneratedRegex(@"\([^()]*\)")] private static partial Regex DateComment();
     [GeneratedRegex(";(.+)$")] private static partial Regex ReceivedDate();
-    [GeneratedRegex("from\\s+([^\\s(]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedFrom();
-    [GeneratedRegex("by\\s+([^\\s(]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedBy();
+    [GeneratedRegex("from\\s+([^\\s(;]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedFrom();
+    [GeneratedRegex("by\\s+([^\\s(;]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedBy();
     [GeneratedRegex("\\s+")] private static partial Regex Whitespace();
 }

@@ -35,7 +35,8 @@
 - Text comparison shows removed lines before added ones, an emoji counts as one character, and the NATO alphabet spells out digits.
 - Meta tags name the field they don't know and list the ones they take.
 - Meta tags write article, book, profile, music and video fields under their own names, such as `article:author` and not `og:article:author`.
-- Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named. A reply or bounce address on another domain is pointed out.
+- Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named, such as EST. IPv6 addresses are shown, and a reply or bounce address on another domain is pointed out.
+- Text to binary writes letters outside ASCII as UTF-8, so é is `11000011 10101001`, and reads them back.
 - Cron descriptions refuse numbers a field can't hold, such as minute 99, and say what the field takes.
 - Lookups of ports, Windows errors and events, Exchange codes and licenses put the exact number or code first, then the ones that begin with it.
 - Corrected registry paths, defaults and recommended values in the Group Policy table, and names in the license and bounce code tables, and removed entries that were listed twice or don't exist.
@@ -63,6 +64,9 @@
 
 ### Added
 
+- YAML with aliases and merge keys, such as `<<: *defaults`, converts to JSON and TOML.
+- The math evaluator takes remainders, such as `17 % 5`, and negative exponents, such as `2^-3`.
+- An SPF record's own DNS lookups can be counted, because receivers stop after ten.
 - Cron descriptions take the names from @hourly to @yearly.
 - MAC vendor lookup says when an address is a private one the device made up itself.
 - Expanded firewall port coverage for common MSP platforms, including Fortinet, UniFi, and Calyptix.

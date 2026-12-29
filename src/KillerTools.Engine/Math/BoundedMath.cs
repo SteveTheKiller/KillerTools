@@ -27,8 +27,22 @@ public static class BoundedMath
         if (node.Kind == NodeKind.Number && (!double.IsFinite(node.Value) || System.Math.Abs(node.Value) > 1_000_000)) throw new FormatException("Invalid number");
         if (node.Kind == NodeKind.Symbol && node.Name is not ("pi" or "e")) throw new FormatException("Unknown symbol");
         if (node.Kind == NodeKind.Function && (!Functions.Contains(node.Name!) || node.Children.Count > 5)) throw new FormatException("Unsupported function");
-        if (node.Kind == NodeKind.Operator && node.Name == "^" && (node.Children[1].Kind != NodeKind.Number || node.Children[1].Value > 12)) throw new FormatException("Exponent too large");
+        if (node.Kind == NodeKind.Operator && node.Name == "^" && !IsSmallExponent(node.Children[1])) throw new FormatException("Exponent too large");
         foreach (var child in node.Children) Validate(child, depth + 1, ref count);
+    }
+
+    // A number up to 12, with at most one sign in front of it.
+    private static bool IsSmallExponent(Node node)
+    {
+        if (node.Kind == NodeKind.Operator && node.Children.Count == 1) node = node.Children[0];
+        return node.Kind == NodeKind.Number && node.Value <= 12;
+    }
+
+    // The remainder has the sign of the divisor, as on the website, so -17 % 5 is 3.
+    private static double Remainder(double left, double right)
+    {
+        var rest = left % right;
+        return rest != 0 && rest < 0 != right < 0 ? rest + right : rest;
     }
 
     private static double EvaluateNode(Node node) => node.Kind switch
@@ -49,7 +63,7 @@ public static class BoundedMath
         return node.Name switch
         {
             "+" => left + right, "-" => left - right, "*" => left * right, "/" => left / right,
-            "^" => System.Math.Pow(left, right), _ => throw new FormatException("Unsupported operator"),
+            "%" => Remainder(left, right), "^" => System.Math.Pow(left, right), _ => throw new FormatException("Unsupported operator"),
         };
     }
 
@@ -106,7 +120,7 @@ public static class BoundedMath
             var node = ParseUnary();
             while (true)
             {
-                if (TryRead('*') || TryRead('/'))
+                if (TryRead('*') || TryRead('/') || TryRead('%'))
                 {
                     var operation = text[_index - 1].ToString();
                     node = new(NodeKind.Operator, Name: operation, Items: [node, ParseUnary()]);

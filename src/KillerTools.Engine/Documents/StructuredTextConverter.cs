@@ -86,18 +86,21 @@ public static partial class StructuredTextConverter
         var parser = new Parser(new StringReader(text));
         var nodes = 0;
         var depth = 0;
+        var aliases = false;
         while (parser.MoveNext())
         {
             if (++nodes > 16_384) throw new FormatException("YAML node limit exceeded.");
-            if (parser.Current is YamlDotNet.Core.Events.AnchorAlias)
-                throw new FormatException("YAML aliases are not supported.");
+            // Formatted text would have copies where the names were.
+            if (_bareWords is not null && parser.Current is YamlDotNet.Core.Events.AnchorAlias)
+                throw new FormatException("YAML with aliases such as *name can be converted, but not formatted.");
+            aliases |= _bareWords is null && YamlAliases.IsUsedBy(parser.Current!);
             if (parser.Current is YamlDotNet.Core.Events.MappingStart or YamlDotNet.Core.Events.SequenceStart)
             {
                 if (++depth > 64) throw new FormatException("YAML nesting limit exceeded.");
             }
             else if (parser.Current is YamlDotNet.Core.Events.MappingEnd or YamlDotNet.Core.Events.SequenceEnd) depth--;
         }
-        return Normalize(YamlDeserializer.Deserialize<object>(text));
+        return Normalize(aliases ? YamlDeserializer.Deserialize<object>(YamlAliases.Resolve(new Parser(new StringReader(text)))) : YamlDeserializer.Deserialize<object>(text));
     }
     private static object ParseToml(string text) => Normalize(TomlSerializer.Deserialize<TomlTable>(text))!;
     private static string ToJson(object? value) => JsonSerializer.Serialize(value, JsonOptions).Replace("\r\n", "\n", StringComparison.Ordinal);
