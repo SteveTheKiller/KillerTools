@@ -5,14 +5,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $site = (Resolve-Path $WebsiteRepository).Path
-$tsx = if ($env:OS -eq 'Windows_NT') {
-    Join-Path $site 'node_modules\.bin\tsx.cmd'
-} else {
-    Join-Path $site 'node_modules\.bin\tsx'
-}
-
-if (-not (Test-Path -LiteralPath $tsx -PathType Leaf)) {
-    throw "The KillerTools website dependencies are not installed: $tsx"
+if (-not (Test-Path -LiteralPath (Join-Path $site 'node_modules') -PathType Container)) {
+    throw "The KillerTools website dependencies are not installed: $site"
 }
 
 Push-Location $root
@@ -35,10 +29,11 @@ try {
         Pop-Location
     }
 
-    & $tsx scripts\Sync-SiteCatalogs.mts $site --check
+    # Node 24 or later runs these two itself.
+    node scripts\Sync-SiteCatalogs.mts $site --check
     if ($LASTEXITCODE -ne 0) { throw 'Engine catalogs differ from the KillerTools website.' }
 
-    & $tsx scripts\Test-JavaScriptParity.mjs $site
+    node scripts\Test-JavaScriptParity.mjs $site
     if ($LASTEXITCODE -ne 0) { throw 'JavaScript parity checks failed.' }
 
     node scripts\Test-MigrationInventory.mjs $site

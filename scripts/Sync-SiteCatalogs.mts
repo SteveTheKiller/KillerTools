@@ -1,8 +1,8 @@
 // Rebuilds the engine's embedded reference catalogs and translation packs from the
 // KillerTools website, which is their source of truth.
 //
-//   & <site>\node_modules\.bin\tsx.cmd scripts\Sync-SiteCatalogs.mts <site>           writes the files
-//   & <site>\node_modules\.bin\tsx.cmd scripts\Sync-SiteCatalogs.mts <site> --check   fails on drift
+//   node scripts\Sync-SiteCatalogs.mts <site>           writes the files
+//   node scripts\Sync-SiteCatalogs.mts <site> --check   fails on drift
 //
 // .br64 files are Brotli-compressed JSON stored as base64 in 120-character lines. The FIGlet
 // fonts are a zip archive and SQL Formatter is a script, both from the site's installed packages.

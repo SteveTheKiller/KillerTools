@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +11,17 @@ const site = resolve(process.argv[2] ?? '../../killer-tools-site');
 if (!existsSync(site)) {
   throw new Error(`KillerTools website repository not found: ${site}`);
 }
+
+// Node reads the website's TypeScript itself, but its imports have no file ending, and @ stands for src.
+registerHooks({
+  resolve(specifier, context, next) {
+    const target = specifier.startsWith('@/') ? pathToFileURL(resolve(site, 'src', specifier.slice(2))).href : specifier;
+    for (const ending of ['', '.ts', '/index.ts']) {
+      try { return next(target + ending, context); }
+      catch (error) { if (ending === '/index.ts' || !/^(?:\.|file:)/.test(target)) throw error; }
+    }
+  },
+});
 
 const statistics = await import(pathToFileURL(resolve(site, 'src/tools/text-statistics/text-statistics.service.ts')));
 const percentages = await import(pathToFileURL(resolve(site, 'src/tools/percentage-calculator/percentage-calculator.service.ts')));
@@ -384,6 +395,15 @@ function normalizeDynamicResults(values) {
   });
 }
 
-assert.deepEqual(normalizeDynamicResults(JSON.parse(run.stdout)), normalizeDynamicResults(expected));
+const engineAnswers = normalizeDynamicResults(JSON.parse(run.stdout));
+const siteAnswers = normalizeDynamicResults(expected);
 await rm(parityDirectory, { recursive: true, force: true });
+const differences = requests.flatMap(({ operation, arguments: input }, index) => {
+  try { assert.deepEqual(engineAnswers[index], siteAnswers[index]); return []; }
+  catch { return [`${operation} ${JSON.stringify(input)}\n    engine  ${JSON.stringify(engineAnswers[index])}\n    website ${JSON.stringify(siteAnswers[index])}`]; }
+});
+if (differences.length > 0) {
+  console.error(`${differences.length} of ${requests.length} answers differ:\n  ${differences.join('\n  ')}`);
+  process.exit(1);
+}
 console.log(`${requests.length} live JavaScript parity cases passed for ${new Set(requests.map(request => request.operation)).size} native operations.`);
