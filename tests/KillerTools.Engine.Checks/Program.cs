@@ -571,7 +571,18 @@ static void CheckPowerShellBuilder()
         catch (InvalidOperationException exception) { Equal((exception.Message, true), (exception.Message, exception.Message.StartsWith($"-{name} ", StringComparison.Ordinal) && exception.Message.Contains(says, StringComparison.Ordinal))); }
     }
     Equal("Get-NetFirewallRule -Enabled 'True'", PowerShellBuilder.Build("Get-NetFirewallRule", System.Text.Json.JsonSerializer.SerializeToElement(new { Enabled = "True" })).Command);
-    Equal("New-ADUser", PowerShellBuilder.Build("New-ADUser", System.Text.Json.JsonSerializer.SerializeToElement(new { Enabled = false })).Command);
+
+    // A parameter that takes $true or $false gets one, and a secure string or an object stays an expression, because a script block fails there.
+    foreach (var (cmdlet, name, value, expected) in new (string, string, object, string)[]
+    {
+        ("New-ADUser", "Enabled", false, "New-ADUser -Enabled $false"), ("Set-SmbServerConfiguration", "EnableSMB1Protocol", "$false", "Set-SmbServerConfiguration -EnableSMB1Protocol $false"),
+        ("Add-MailboxPermission", "AutoMapping", "True", "Add-MailboxPermission -AutoMapping $true"),
+        ("New-ADUser", "AccountPassword", "(Read-Host -AsSecureString)", "New-ADUser -AccountPassword (Read-Host -AsSecureString)"), ("Set-Acl", "AclObject", "Get-Acl C:\\Source", "Set-Acl -AclObject (Get-Acl C:\\Source)"),
+        ("Set-Acl", "AclObject", "$acl", "Set-Acl -AclObject $acl"), ("Update-MgUser", "UserId", "jsmith", "Update-MgUser -UserId 'jsmith'"), ("Get-MessageTraceV2", "ResultSize", "50", "Get-MessageTraceV2 -ResultSize 50"),
+    })
+        Equal(expected, PowerShellBuilder.Build(cmdlet, System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, object> { [name] = value })).Command);
+    Throws<InvalidOperationException>(() => PowerShellBuilder.Build("New-ADUser", System.Text.Json.JsonSerializer.SerializeToElement(new { Enabled = "maybe" })));
+    Throws<InvalidOperationException>(() => PowerShellBuilder.Build("Get-NetFirewallRule", System.Text.Json.JsonSerializer.SerializeToElement(new { Profile = "Domain" })));
 }
 
 static void CheckPowerShellBuilderQuotes()
@@ -588,15 +599,29 @@ static void CheckPowerShellBuilderQuotes()
 static void CheckMicrosoftReferenceLookups()
 {
     var counts = MicrosoftReferenceLookups.Counts;
-    Equal(253, counts.Skus);
+    Equal(631, counts.Skus);
+    foreach (var license in new[] { "SPE_E3_USGOV_GCCHIGH", "STANDARDWOFFPACK_IW_FACULTY", "Microsoft_365_F3_EEA_(no_Teams)", "DYN365_FINANCE" })
+        Equal((license, true), (license, MicrosoftReferenceLookups.SearchSkus(license, 1).Any(entry => entry.StringId == license && entry.Description.Length > 0)));
     foreach (var license in new[] { "ENTRA_SUITE", "MCASFAS", "VIVA_INSIGHTS_P1", "RIGHTSMANAGEMENT_PREMIUM", "DESKLESSPACK_GOV" })
     {
         Equal((license, false), (license, MicrosoftReferenceLookups.SearchSkus(license, int.MaxValue).Any(entry => entry.StringId == license)));
     }
 
     Equal("7547a3fe-08ee-4ccb-b430-5077c5041653", MicrosoftReferenceLookups.SearchSkus("YAMMER_ENTERPRISE", 1)[0].Guid);
-    Equal(270, counts.Errors);
-    Equal(330, counts.Events);
+    Equal(262, counts.Errors);
+    Equal(309, counts.Events);
+
+    // The codes are the ones in the Windows SDK, and the signed number is always the same code.
+    foreach (var (hex, name) in new[] { ("0x000003E6", "ERROR_NOACCESS"), ("0xC000005E", "STATUS_NO_LOGON_SERVERS"), ("0x80090322", "SEC_E_WRONG_PRINCIPAL"), ("0x80090324", "SEC_E_TIME_SKEW"), ("0x8007054B", "ERROR_NO_SUCH_DOMAIN"),
+        ("0xC004F038", "SL_E_VL_NOT_ENOUGH_COUNT"), ("0x80310027", "FVE_E_FAILED_AUTHENTICATION"), ("0x0000232B", "DNS_ERROR_RCODE_NAME_ERROR"), ("0x80092013", "CRYPT_E_REVOCATION_OFFLINE"), ("0x80370102", "HCS_E_HYPERV_NOT_INSTALLED") })
+        Equal((hex, name), (hex, MicrosoftReferenceLookups.SearchErrors(hex, 1).FirstOrDefault()?.Name));
+    foreach (var entry in MicrosoftReferenceLookups.SearchErrors("", int.MaxValue))
+        Equal((entry.Name, unchecked((int)Convert.ToUInt32(entry.Hex, 16))), (entry.Name, entry.Decimal));
+
+    // The numbers are the ones Windows writes to its own logs.
+    foreach (var (id, name) in new[] { (310, "Task Engine Started"), (325, "Task Queued"), (300, "Printer Created"), (11005, "Wireless Security Succeeded"), (24582, "Volume Decryption Complete"), (10003, "LAPS Policy Processing Started"),
+        (8022, "AppLocker: Blocked Packaged App"), (6421, "Device Enabled"), (1007, "Group Policy: Site Not Found") })
+        Equal((id, name, true), (id, name, MicrosoftReferenceLookups.SearchEvents(name, 20).Any(entry => entry.Id == id && entry.Name == name)));
     Equal(159, counts.Ndrs);
     Equal("ERROR_ACCESS_DENIED", MicrosoftReferenceLookups.SearchErrors("0x00000005", 1)[0].Name);
     Equal(4625, MicrosoftReferenceLookups.SearchEvents("failed logon", 1)[0].Id);
@@ -642,6 +667,8 @@ static void CheckHttpStatusLookup()
     var result = HttpStatusLookup.Search("not found", 10);
     Equal(404, result[0].Code);
     Equal("Not Found", result[0].Name);
+    foreach (var (name, code) in new[] { ("Content Too Large", 413), ("Payload Too Large", 413), ("Unprocessable Content", 422), ("Unprocessable Entity", 422) })
+        Equal((name, code), (name, HttpStatusLookup.Search(name, 1).FirstOrDefault()?.Code ?? 0));
 }
 
 static void CheckSafeRegex()
@@ -938,8 +965,10 @@ static void CheckCveLookup()
     Equal(true, result.Results.Single().CisaExploited);
     Equal("ToolShell", result.Results.Single().Chains.Single().Name);
     Equal("CVE-2025-53771", result.Results.Single().Chains.Single().OtherCves.Single());
-    foreach (var (name, id) in new[] { ("upload2shell", "CVE-2026-125396"), ("Upload 2 Shell", "CVE-2026-125396"), ("brotli2shell", "CVE-2026-111497"), ("Brotli 2 Shell", "CVE-2026-111497") })
+    foreach (var (name, id) in new[] { ("upload2shell", "CVE-2026-125396"), ("Upload 2 Shell", "CVE-2026-125396"), ("brotli2shell", "CVE-2026-111497"), ("Brotli 2 Shell", "CVE-2026-111497"), ("SSHole", "CVE-2026-123158"), ("escape2shell", "CVE-2026-128988"), ("IIS2Shell", "CVE-2026-142748"), ("react2shell", "CVE-2025-55182") })
         Equal(id, CveLookup.LookupAsync(name, client).GetAwaiter().GetResult().AliasIds?.Single());
+    foreach (var (name, count) in new[] { ("halo2shell", 2), ("nginx2root", 5), ("Plex2Shell", 4) })
+        Equal((name, count), (name, CveLookup.LookupAsync(name, client).GetAwaiter().GetResult().AliasIds?.Count() ?? 0));
 }
 
 static void CheckPortableUtilities()

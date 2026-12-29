@@ -54,6 +54,12 @@ public static class PowerShellBuilder
                 parts.Add($"-{name}");
                 continue;
             }
+            if (type == "bool")
+            {
+                if (!bool.TryParse(value.ToString().Trim().TrimStart('$'), out var chosen)) throw new InvalidOperationException(Takes(name, type, parameter));
+                parts.Add($"-{name} {(chosen ? "$true" : "$false")}");
+                continue;
+            }
             if (value.ValueKind != JsonValueKind.String) throw new InvalidOperationException(Takes(name, type, parameter));
             var text = value.GetString()!.Trim();
             if (text.Length == 0) continue;
@@ -62,6 +68,7 @@ public static class PowerShellBuilder
                 "int" when !System.Text.RegularExpressions.Regex.IsMatch(text, "^-?\\d+$") => throw new InvalidOperationException($"-{name} requires an integer"),
                 "int" => $"-{name} {text}",
                 "scriptblock" => $"-{name} {{ {text} }}",
+                "expression" => text[0] is '(' or '$' ? $"-{name} {text}" : $"-{name} ({text})",
                 "string[]" => BuildArray(name, text),
                 _ => $"-{name} {Quote(text)}",
             });
@@ -74,7 +81,7 @@ public static class PowerShellBuilder
     // The catalog's own description names the accepted values where a parameter has a fixed set of them.
     private static string Takes(string name, string? type, JsonElement parameter)
     {
-        var kind = type switch { "int" => "a whole number, written as text", "scriptblock" => "a script block, written as text", "string[]" => "text, with commas between items", _ => "text" };
+        var kind = type switch { "int" => "a whole number, written as text", "scriptblock" => "a script block, written as text", "string[]" => "text, with commas between items", "bool" => "$true or $false", "expression" => "a PowerShell expression in parentheses, written as text", _ => "text" };
         var example = parameter.TryGetProperty("placeholder", out var placeholder) && placeholder.GetString() is { Length: > 0 } sample ? $", such as {sample}" : "";
         return $"-{name} takes {kind}{example}. {parameter.GetProperty("description").GetString()}";
     }
