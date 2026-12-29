@@ -326,6 +326,8 @@ internal static class UtilityAnswerChecks
         Equal(true, XmlJsonConverter.JsonToXml("{\"a\":{\"_text\":12345678901234567890123}}").Contains(">12345678901234567890123<", StringComparison.Ordinal));
         Equal(true, System.Text.Json.JsonSerializer.Serialize(StructuredJson.Diff("{a:12345678901234567890}", "{a:12345678901234567890}")).Contains("\"children\":[]", StringComparison.Ordinal));
         Equal(true, System.Text.Json.JsonSerializer.Serialize(StructuredJson.Diff("{a:12345678901234567890}", "{a:12345678901234567891}")).Contains("\"oldValue\":12345678901234567890,\"value\":12345678901234567891", StringComparison.Ordinal));
+        using var rows = System.Text.Json.JsonDocument.Parse("[{\"id\":12345678901234567890,\"ids\":[12345678901234567890,1234567890123456,1.5]}]");
+        Equal("id,ids\n12345678901234567890,\"12345678901234567890,1234567890123456,1.5\"", JsonCsv.Convert(rows.RootElement));
         // A TOML number has 64 bits.
         Throws<FormatException>(() => StructuredTextConverter.JsonToToml(json), "TOML");
     }

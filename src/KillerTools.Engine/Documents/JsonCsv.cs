@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace KillerTools.Engine.Documents;
@@ -58,7 +57,7 @@ public static class JsonCsv
         JsonValueKind.String => value.GetString()!,
         JsonValueKind.True => "true",
         JsonValueKind.False => "false",
-        JsonValueKind.Number => value.GetDouble().ToString("G15", CultureInfo.InvariantCulture),
+        JsonValueKind.Number => value.GetRawText(),
         _ => string.Empty,
     };
 }

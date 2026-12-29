@@ -24,7 +24,7 @@
 - The film development calculator refuses black and white film in a C-41 or E-6 developer, and shows 2m instead of 1m 60s.
 - HTML entities are decoded once, and all of them, such as `&eacute;` and `&#8364;`.
 - CVE searches show the newest entries first, and older CVEs have their severity.
-- Domain lookup says when a domain isn't registered, takes names under endings such as .рф (`xn--p1ai`), and DNS answers name their record type.
+- Domain lookup says when a domain isn't registered, takes names under international endings in their `xn--` form, such as `xn--p1ai`, and DNS answers name their record type.
 - User agents of curl, Wget, PowerShell and Python are recognized.
 - The script list tries again when GitHub doesn't answer, and is kept for ten minutes.
 - Password strength never calls a well-known password such as P@ssw0rd123! strong.
@@ -36,7 +36,7 @@
 - Meta tags name the field they don't know and list the ones they take.
 - Meta tags write article, book, profile, music and video fields under their own names, such as `article:author` and not `og:article:author`.
 - Email headers no longer show an ARC result that isn't there, and the delay between servers works when the time zone is named, such as EST. IPv6 addresses are shown, and a reply or bounce address on another domain is pointed out.
-- Whole numbers longer than 19 digits keep every digit in JSON and YAML.
+- Whole numbers longer than 19 digits keep every digit in JSON, YAML and CSV.
 - YAML reads `1_000` as text and `.inf` converts to null in JSON, and a list used as a key is refused with a reason.
 - XML formatting keeps processing instructions and CDATA, and a comment no longer puts everything on one line.
 - Color names are the CSS ones, including both spellings of gray, and `transparent` is `#00000000`.
@@ -75,7 +75,7 @@
 ### Added
 
 - DNS lookup can ask Cloudflare, Google and AdGuard for the same record and say whether they agree.
-- Fifteen more ASCII text fonts, and the MAC vendor list and SQL Formatter are current as of December 2026.
+- Fifteen more ASCII text fonts, SQL Formatter 15.10.0, and the MAC vendor list of December 2026.
 - YAML with aliases and merge keys, such as `<<: *defaults`, converts to JSON and TOML.
 - The math evaluator takes remainders, such as `17 % 5`, and negative exponents, such as `2^-3`.
 - An SPF record's own DNS lookups can be counted, because receivers stop after ten.
