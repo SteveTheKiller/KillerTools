@@ -1,29 +1,33 @@
 # KillerTools
 
-This repository contains the cross-platform .NET 10 engine for the KillerTools utility collection.
+The .NET 10 engine behind the [killertools.net](https://killertools.net) utilities, for Windows and Linux.
 
-The engine contains platform-neutral utility behavior and does not depend on MCP, a desktop interface, or Windows APIs. KillerMCP uses the versioned engine from its own repository, and the QR reader on [killertools.net](https://killertools.net) runs the same code in the browser.
+[Website](https://killertools.net) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-## Current status
+## What it does
 
-First-party C# source is licensed under the [Mozilla Public License 2.0](LICENSE). Embedded third-party materials and dependencies retain their own licenses. See [Third-party notices](THIRD-PARTY-NOTICES.md). Earlier distributions retain the terms under which they were distributed.
-
-The native engine covers the complete KillerTools website catalog. Every ported operation is checked against the existing JavaScript implementation.
+- Covers every utility on the website
+- Runs without MCP, a desktop interface, or Windows APIs
+- Powers [KillerMCP](https://github.com/SteveTheKiller/KillerMCP)
+- Reads QR codes in the browser, compiled to WebAssembly
+- Checks links from QR codes for warning signs without opening them
 
 ## Build and check
+
+This builds the engine and compares its results with the website's own code. It needs `killer-tools-site`.
 
 ```powershell
 pwsh -NoProfile -File scripts\Test-All.ps1
 ```
 
-The check builds the engine, runs its native checks, imports the current implementations from `killer-tools-site`, and compares their output with the native engine. The migration inventory reads the website's authoritative coverage map and reports native operation coverage without maintaining a second list.
+This builds the browser QR reader and checks it. It needs the .NET 10 WebAssembly SDK and Node.js.
 
-## Local browser QR reader
+```powershell
+powershell -NoProfile -File scripts\Build-QrBrowser.ps1 -ScratchRoot C:\scratch\qr-browser -Checks
+```
 
-`src/KillerTools.Qr.Browser` compiles the same QR reader, link checks and Wi-Fi parser to WebAssembly. Its JavaScript export accepts a base64 grayscale buffer, width and height, then returns decoded results as JSON. It performs no network requests. Images stay in the caller's browser.
+To export the reader for the website, use `-Destination <folder>` instead of `-Checks`.
 
-`QrLink.Check` scans QR and OCR web links locally. It flags embedded web destinations, nested URL escaping, download filenames in query values, executable extensions disguised by another extension, and the existing address warning signs. Invisible formatting and control characters block opening. Findings explain suspicious structure; no findings do not establish that a website is safe. The scanner never visits destinations, follows redirects, downloads files, or submits content to a reputation service.
+## License
 
-Build the runtime and run the same QRCoder corpus under WebAssembly with `powershell -NoProfile -File scripts\Build-QrBrowser.ps1 -ScratchRoot C:\scratch\qr-browser -Checks`. This uses the .NET 10 WebAssembly SDK and Node.js. The shared checks and browser interop must pass before exporting assets.
-
-Omit `-Checks` and add `-Destination C:\repos\killer-tools-site\public\qr-reader-runtime` to export the production runtime. The script hashes every copied asset, uses a content-addressed bundle directory, and writes a manifest for the website's lazy loader. It refuses to overwrite altered bundle assets or a concurrently changed manifest. Production assets do not contain QRCoder or the test corpus.
+[MPL 2.0](LICENSE). Included third-party material keeps its own licenses, listed in [Third-party notices](THIRD-PARTY-NOTICES.md).
