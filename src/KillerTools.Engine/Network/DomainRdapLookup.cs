@@ -108,7 +108,7 @@ public static partial class DomainRdapLookup
     private static string? GetString(JsonElement value, string name) => value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
     private static bool? GetBoolean(JsonElement value, string parent, string name) => value.TryGetProperty(parent, out var container) && container.ValueKind == JsonValueKind.Object && container.TryGetProperty(name, out var property) && (property.ValueKind == JsonValueKind.True || property.ValueKind == JsonValueKind.False) ? property.GetBoolean() : null;
 
-    [GeneratedRegex("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,58}[a-z0-9])$", RegexOptions.CultureInvariant)]
     private static partial Regex DomainName();
     [GeneratedRegex("^(?:[a-z0-9-]+\\.)+[a-z]{2,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex EndpointHost();

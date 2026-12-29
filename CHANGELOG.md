@@ -24,7 +24,7 @@
 - The film development calculator refuses black and white film in a C-41 or E-6 developer, and shows 2m instead of 1m 60s.
 - HTML entities are decoded once, and all of them, such as `&eacute;` and `&#8364;`.
 - CVE searches show the newest entries first, and older CVEs have their severity.
-- Domain lookup says when a domain isn't registered, and DNS answers name their record type.
+- Domain lookup says when a domain isn't registered, takes names under endings such as .рф (`xn--p1ai`), and DNS answers name their record type.
 - User agents of curl, Wget, PowerShell and Python are recognized.
 - The script list tries again when GitHub doesn't answer, and is kept for ten minutes.
 - Password strength never calls a well-known password such as P@ssw0rd123! strong.
@@ -66,6 +66,7 @@
 
 ### Added
 
+- DNS lookup can ask Cloudflare, Google and AdGuard for the same record and say whether they agree.
 - YAML with aliases and merge keys, such as `<<: *defaults`, converts to JSON and TOML.
 - The math evaluator takes remainders, such as `17 % 5`, and negative exponents, such as `2^-3`.
 - An SPF record's own DNS lookups can be counted, because receivers stop after ten.

@@ -44,6 +44,7 @@ var checks = new (string Name, Action Run)[]
     ("Markdown escapes HTML and unsafe links", CheckMarkdownSafety),
     ("IP network calculations", CheckNetworkCalculations),
     ("DNS lookup", CheckDnsLookup),
+    ("DNS propagation", CheckDnsPropagation),
     ("RDAP lookup", CheckRdapLookup),
     ("CVE lookup", CheckCveLookup),
     ("the newest CVEs come first", UtilityAnswerChecks.NewestCvesComeFirst),
@@ -938,16 +939,53 @@ static void CheckDnsLookup()
     Equal(0, result.Status);
     Equal(new DnsAnswer("example.com.", 1, 300, "192.0.2.1"), result.Answers.Single());
     Throws<FormatException>(() => DomainDnsLookup.LookupAsync("not a domain", "A", client).GetAwaiter().GetResult());
+    Equal(1, DomainDnsLookup.LookupAsync("example.xn--p1ai", "A", client).GetAwaiter().GetResult().Answers.Count);
+}
+
+static void CheckDnsPropagation()
+{
+    static string Json(int status, params (int Type, int Ttl, string Data)[] answers) => System.Text.Json.JsonSerializer.Serialize(new { Status = status, Answer = answers.Select(answer => new { name = "example.com.", type = answer.Type, TTL = answer.Ttl, data = answer.Data }) });
+    static DnsPropagationResult Ask(string type, string? cloudflare, string? google, string? adGuard)
+    {
+        using var client = new HttpClient(new PerHostHandler(new() { ["cloudflare-dns.com"] = cloudflare, ["dns.google"] = google, ["dns.adguard-dns.com"] = adGuard }));
+        return DomainDnsLookup.CompareResolversAsync("Example.com", type, client).GetAwaiter().GetResult();
+    }
+
+    // The order and the remaining cache time differ between resolvers that hold the same records.
+    var same = Ask("A", Json(0, (1, 300, "192.0.2.1"), (1, 300, "192.0.2.2")), Json(0, (1, 20, "192.0.2.2"), (1, 20, "192.0.2.1")), Json(0, (1, 5, "192.0.2.1"), (1, 7, "192.0.2.2")));
+    Equal(("example.com", "A", (bool?)true), (same.Name, same.Type, same.Agree));
+    Equal("Cloudflare 300, Google 20, AdGuard 5", string.Join(", ", same.Resolvers.Select(resolver => $"{resolver.Name} {resolver.Ttl}")));
+    Equal((true, false, false), (same.Resolvers[2].Filters, same.Resolvers[0].Filters, same.Resolvers[1].Filters));
+
+    // An alias on the way is shown but not compared, and names, addresses and texts are compared as what they mean.
+    Equal((bool?)true, Ask("A", Json(0, (5, 60, "a.example.net."), (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.1")), null).Agree);
+    Equal((bool?)true, Ask("MX", Json(0, (15, 60, "10 Mail.example.com.")), Json(0, (15, 60, "10 mail.example.com")), null).Agree);
+    Equal((bool?)true, Ask("AAAA", Json(0, (28, 60, "2001:db8:0:0:0:0:0:1")), Json(0, (28, 60, "2001:DB8::1")), null).Agree);
+    Equal((bool?)true, Ask("TXT", Json(0, (16, 60, "\"v=spf1 \" \"-all\"")), Json(0, (16, 60, "v=spf1 -all")), null).Agree);
+    Equal((bool?)false, Ask("TXT", Json(0, (16, 60, "\"Key=A\"")), Json(0, (16, 60, "key=a")), null).Agree);
+
+    Equal((bool?)false, Ask("A", Json(0, (1, 60, "192.0.2.1")), Json(0, (1, 60, "192.0.2.9")), Json(0, (1, 60, "192.0.2.1"))).Agree);
+    Equal((bool?)false, Ask("A", Json(3), Json(0, (1, 60, "192.0.2.9")), null).Agree);
+    Equal((bool?)true, Ask("A", Json(3), Json(3), Json(3)).Agree);
+
+    // One resolver that can't be reached never costs the others' answers, and one answer alone agrees with nobody.
+    var alone = Ask("A", Json(0, (1, 60, "192.0.2.1")), null, "not json");
+    Equal((bool?)null, alone.Agree);
+    Equal("True, False, False", string.Join(", ", alone.Resolvers.Select(resolver => resolver.Answered)));
+    Equal((bool?)null, Ask("A", null, null, null).Agree);
+    Throws<FormatException>(() => DomainDnsLookup.CompareResolversAsync("not a domain").GetAwaiter().GetResult());
+    Throws<ArgumentException>(() => DomainDnsLookup.CompareResolversAsync("example.com", "ANY").GetAwaiter().GetResult());
 }
 
 static void CheckRdapLookup()
 {
-    const string bootstrap = "{\"services\":[[[\"com\"],[\"https://rdap.example.net/\"]]]}";
+    const string bootstrap = "{\"services\":[[[\"com\",\"xn--p1ai\"],[\"https://rdap.example.net/\"]]]}";
     const string response = "{\"ldhName\":\"EXAMPLE.COM\",\"handle\":\"2336799_DOMAIN_COM-VRSN\",\"status\":[\"client delete prohibited\"],\"events\":[{\"eventAction\":\"registration\",\"eventDate\":\"1995-08-14T04:00:00Z\"}],\"nameservers\":[{\"ldhName\":\"A.IANA-SERVERS.NET\"}],\"secureDNS\":{\"delegationSigned\":true}}";
     using var client = new HttpClient(new RoutedHttpHandler(bootstrap, response));
     var result = DomainRdapLookup.LookupAsync("Example.COM", client).GetAwaiter().GetResult();
     Equal("EXAMPLE.COM", result.Domain);
     Equal("2336799_DOMAIN_COM-VRSN", result.Handle);
+    Equal("2336799_DOMAIN_COM-VRSN", DomainRdapLookup.LookupAsync("example.xn--p1ai", client).GetAwaiter().GetResult().Handle);
     Equal("client delete prohibited", result.Status.Single());
     Equal(new RdapEvent("registration", "1995-08-14T04:00:00Z"), result.Events.Single());
     Equal("A.IANA-SERVERS.NET", result.Nameservers.Single());
@@ -1303,6 +1341,13 @@ sealed class StaticHttpHandler(string content) : HttpMessageHandler
     {
         Content = new StringContent(content),
     });
+}
+
+sealed class PerHostHandler(Dictionary<string, string?> answers) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => answers[request.RequestUri!.Host] is { } content
+        ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(content) })
+        : throw new HttpRequestException("No route to host");
 }
 
 sealed class RoutedHttpHandler(string bootstrap, string lookup) : HttpMessageHandler

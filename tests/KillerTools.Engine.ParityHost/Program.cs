@@ -75,6 +75,7 @@ foreach (var request in input.RootElement.EnumerateArray())
         "convert_color" => ColorConverter.Convert(arguments.GetProperty("color").GetString()!),
         "lookup_mac_vendor" => MacVendorResult(arguments),
         "lookup_domain_dns" => DnsResult(arguments),
+        "compare_dns_resolvers" => DnsPropagation(arguments),
         "lookup_domain_rdap" => RdapResult(arguments),
         "lookup_cve" => CveLookup.LookupAsync(arguments.GetProperty("query").GetString()!).GetAwaiter().GetResult(),
         "generate_spf_record" => SpfResult(arguments),
@@ -304,6 +305,12 @@ static object DnsResult(JsonElement arguments)
 {
     var result = DomainDnsLookup.LookupAsync(arguments.GetProperty("name").GetString()!, arguments.GetProperty("type").GetString()!).GetAwaiter().GetResult();
     return new { status = result.Status, answers = result.Answers.Select(answer => new { name = answer.Name, type = answer.Type, ttl = answer.Ttl, data = answer.Data }) };
+}
+
+static object DnsPropagation(JsonElement arguments)
+{
+    var result = DomainDnsLookup.CompareResolversAsync(arguments.GetProperty("name").GetString()!, arguments.GetProperty("type").GetString()!).GetAwaiter().GetResult();
+    return new { name = result.Name, type = result.Type, agree = result.Agree, resolvers = result.Resolvers.Select(resolver => new { name = resolver.Name, filters = resolver.Filters, answered = resolver.Answered, status = resolver.Status, ttl = resolver.Ttl, answers = resolver.Answers.Select(answer => new { name = answer.Name, type = answer.Type, ttl = answer.Ttl, data = answer.Data }) }) };
 }
 
 static object RdapResult(JsonElement arguments)
