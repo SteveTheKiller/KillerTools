@@ -450,7 +450,7 @@ static void CheckCaseConversions()
 
 static void CheckGroupPolicyLookup()
 {
-    Equal(472, GroupPolicyLookup.Count);
+    Equal(433, GroupPolicyLookup.Count);
     var policies = GroupPolicyLookup.Search("", int.MaxValue);
     Equal("", string.Join(", ", policies.Where(policy => !policy.Registry.StartsWith("N/A", StringComparison.OrdinalIgnoreCase)).GroupBy(policy => policy.Registry, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key)));
 
@@ -460,6 +460,23 @@ static void CheckGroupPolicyLookup()
 
     // 0 shows file extensions and 1 hides them.
     Equal("0", policies.Single(policy => policy.Registry.EndsWith(@"\HideFileExt", StringComparison.Ordinal)).RecommendedValue);
+
+    // These values have a direction or a bit mask, so a wrong one does the opposite of what the row says.
+    foreach (var (value, recommended) in new[]
+    {
+        (@"\MSV1_0\RestrictReceivingNTLMTraffic", "2 (Deny all accounts)"),
+        (@"\System\ConsentPromptBehaviorAdmin", "2 (Prompt for consent on the secure desktop)"),
+        (@"\MSV1_0\NTLMMinClientSec", "537395200"),
+        (@"\MSV1_0\NTLMMinServerSec", "537395200"),
+        (@"\Kerberos\Parameters\SupportedEncryptionTypes", "2147483640"),
+        (@"\Ole\LegacyImpersonationLevel", "2"),
+        (@"\DNSClient\EnableMDNS", "0"),
+        (@"\DNSClient\EnableNetbios", "0 (Disable NetBIOS name resolution)"),
+        (@"\WebClient\Start", "4"),
+    })
+    {
+        Equal((value, recommended), (value, policies.SingleOrDefault(policy => policy.Registry.EndsWith(value, StringComparison.Ordinal))?.RecommendedValue ?? "missing"));
+    }
 
     // The rule IDs in Microsoft's attack surface reduction reference.
     foreach (var (name, id) in new[]
