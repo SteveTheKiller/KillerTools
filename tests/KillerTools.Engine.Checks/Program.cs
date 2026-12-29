@@ -62,6 +62,7 @@ var checks = new (string Name, Action Run)[]
     ("SPF records are always valid", UtilityAnswerChecks.SpfIsAlwaysValid),
     ("DMARC records are always valid", UtilityAnswerChecks.DmarcIsAlwaysValid),
     ("email headers", CheckEmailHeaders),
+    ("email headers say only what is there", UtilityAnswerChecks.EmailHeadersSayOnlyWhatIsThere),
     ("safe regular expressions", CheckSafeRegex),
     ("HTTP status lookup", CheckHttpStatusLookup),
     ("port and protocol lookup", CheckPortProtocolLookup),

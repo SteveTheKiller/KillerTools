@@ -6,7 +6,12 @@ namespace KillerTools.Engine.Network;
 public sealed record EmailField(string Label, string Value);
 public sealed record EmailHop(string From, string By, string Ip, string Timestamp, string Delay);
 public sealed record EmailAuthResult(string Protocol, string Result, string Detail);
-public sealed record ParsedEmailHeaders(IReadOnlyList<EmailField> Fields, IReadOnlyList<EmailHop> Hops, IReadOnlyList<EmailAuthResult> Auth, string? SpamScore, string? SpamStatus, string? Scl, string SclLabel, bool SenderMismatch, string SendingService);
+public sealed record ParsedEmailHeaders(IReadOnlyList<EmailField> Fields, IReadOnlyList<EmailHop> Hops, IReadOnlyList<EmailAuthResult> Auth, string? SpamScore, string? SpamStatus, string? Scl, string SclLabel, bool SenderMismatch, string SendingService)
+{
+    // Replies, or bounces, go to another domain than the one in From. A subdomain of it is the same sender.
+    public bool ReplyToMismatch { get; init; }
+    public bool ReturnPathMismatch { get; init; }
+}
 
 public static partial class EmailHeaderParser
 {
@@ -35,7 +40,18 @@ public static partial class EmailHeaderParser
         return new ParsedEmailHeaders(fields, Hops(All(lines, "Received")), Auth(lines),
             EmptyToNull(Get(lines, "X-Spam-Score") is { Length: > 0 } score ? score : Get(lines, "X-Spam-Level")),
             EmptyToNull(Get(lines, "X-Spam-Status")), scl, scl is null ? string.Empty : SclLabel(scl),
-            sender.Length > 0 && fromDomain.Length > 0 && senderDomain.Length > 0 && fromDomain != senderDomain, service);
+            sender.Length > 0 && fromDomain.Length > 0 && senderDomain.Length > 0 && fromDomain != senderDomain, service)
+        {
+            ReplyToMismatch = GoesElsewhere(fromDomain, Get(lines, "Reply-To")),
+            ReturnPathMismatch = GoesElsewhere(fromDomain, Get(lines, "Return-Path")),
+        };
+    }
+
+    private static bool GoesElsewhere(string fromDomain, string address)
+    {
+        var domain = Domain(Email(address));
+        return fromDomain.Length > 0 && domain.Length > 0 && domain != fromDomain
+            && !domain.EndsWith($".{fromDomain}", StringComparison.Ordinal) && !fromDomain.EndsWith($".{domain}", StringComparison.Ordinal);
     }
 
     private static string Get(string[] lines, string name) => lines.FirstOrDefault(line => line.StartsWith($"{name}:", StringComparison.OrdinalIgnoreCase)) is { } found ? found[(name.Length + 1)..].Trim() : string.Empty;
@@ -52,7 +68,8 @@ public static partial class EmailHeaderParser
         {
             var dateMatch = ReceivedDate().Match(raw);
             var timestamp = dateMatch.Success ? dateMatch.Groups[1].Value.Trim() : string.Empty;
-            var parseableTimestamp = timestamp.Length > 4 && timestamp[3] == ',' ? timestamp[4..].TrimStart() : timestamp;
+            var plain = DateComment().Replace(timestamp, " ").Trim();
+            var parseableTimestamp = plain.Length > 4 && plain[3] == ',' ? plain[4..].TrimStart() : plain;
             DateTimeOffset? date = DateTimeOffset.TryParse(parseableTimestamp, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var parsed) ? parsed : null;
             var from = ReceivedFrom().Match(raw);
             var by = ReceivedBy().Match(raw);
@@ -74,7 +91,7 @@ public static partial class EmailHeaderParser
         var results = new List<EmailAuthResult>();
         foreach (var header in All(lines, "Authentication-Results"))
         foreach (var protocol in new[] { "spf", "dkim", "dmarc", "arc" })
-        foreach (Match match in Regex.Matches(header, $"{protocol}=([a-z]+)([^;]*)", RegexOptions.IgnoreCase))
+        foreach (Match match in Regex.Matches(header, $@"(?<![\w-]){protocol}=([a-z]+)([^;]*)", RegexOptions.IgnoreCase))
             results.Add(new EmailAuthResult(protocol.ToUpperInvariant(), match.Groups[1].Value.ToLowerInvariant(), Whitespace().Replace(match.Groups[2].Value.Trim(), " ")));
         return results;
     }
@@ -104,6 +121,8 @@ public static partial class EmailHeaderParser
     [GeneratedRegex("<([^>]+)>")] private static partial Regex AngleEmail();
     [GeneratedRegex("\\[(\\d{1,3}(?:\\.\\d{1,3}){3})\\]")] private static partial Regex BracketIp();
     [GeneratedRegex("\\b(\\d{1,3}(?:\\.\\d{1,3}){3})\\b")] private static partial Regex BareIp();
+    // The name of the time zone, such as (PST), behind the offset.
+    [GeneratedRegex(@"\([^()]*\)")] private static partial Regex DateComment();
     [GeneratedRegex(";(.+)$")] private static partial Regex ReceivedDate();
     [GeneratedRegex("from\\s+([^\\s(]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedFrom();
     [GeneratedRegex("by\\s+([^\\s(]+)", RegexOptions.IgnoreCase)] private static partial Regex ReceivedBy();

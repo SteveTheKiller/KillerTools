@@ -34,6 +34,27 @@ internal static class UtilityAnswerChecks
         Throws<ArgumentException>(() => EmailRecords.BuildDmarc("reject", "", 100, [], [], "x", ""), "alignment");
     }
 
+    public static void EmailHeadersSayOnlyWhatIsThere()
+    {
+        var parsed = EmailHeaderParser.Parse(
+            """
+            From: Accounts <billing@example.com>
+            Reply-To: <payments@example.net>
+            Return-Path: <bounce@mail.example.com>
+            Authentication-Results: mx1.example.org; spf=pass smtp.mailfrom=example.com; dkim=fail header.d=example.com; dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=example.com
+            Received: from b.example.org by c.example.org; Mon, 28 Dec 2026 10:05:07 -0800 (PST)
+            Received: from a.example.org by b.example.org; Mon, 28 Dec 2026 18:05:00 +0000 (UTC)
+            """);
+        Equal("SPF DKIM DMARC", string.Join(' ', parsed.Auth.Select(result => result.Protocol)));
+        Equal("+7s", parsed.Hops[0].Delay);
+        Equal(false, parsed.SenderMismatch);
+        Equal(true, parsed.ReplyToMismatch);
+        Equal(false, parsed.ReturnPathMismatch);
+        Equal("ARC", EmailHeaderParser.Parse("Authentication-Results: mx.example.org; arc=pass (i=1)").Auth.Single().Protocol);
+        Equal(true, EmailHeaderParser.Parse("From: a@example.com\nReturn-Path: <b@example.net>").ReturnPathMismatch);
+        Equal(false, EmailHeaderParser.Parse("From: a@example.com\nReturn-Path: <>").ReturnPathMismatch);
+    }
+
     private static void Equal<T>(T expected, T actual)
     {
         if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new InvalidOperationException($"Expected {expected}, received {actual}.");
