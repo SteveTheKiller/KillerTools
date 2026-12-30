@@ -226,6 +226,8 @@ const requests = [
   { operation: 'bcrypt_private', arguments: { value: 'private', action: 'compare', rounds: 4, hash: '$2b$04$abcdefghijklmnopqrstuuSOK8qq7pwSzIsE/gr5lck387Zp7ucXu' } },
   { operation: 'analyze_password_private', arguments: { password: 'Kv7#Lq2$wZ' } },
   { operation: 'analyze_password_private', arguments: { password: '' } },
+  { operation: 'analyze_password_private', arguments: { password: 'Kv7#Lq2$wZ9!mR4&' } },
+  { operation: 'analyze_password_private', arguments: { password: 'correct horse battery staple and a lamp' } },
   { operation: 'evaluate_math', arguments: { expression: '2 + 3 * 4' } },
   { operation: 'evaluate_math', arguments: { expression: 'sqrt(81) + max(2, 5)' } },
   { operation: 'evaluate_math', arguments: { expression: 'sin(pi / 2)' } },
