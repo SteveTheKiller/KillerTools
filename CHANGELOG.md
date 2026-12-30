@@ -14,7 +14,7 @@
 
 ### Fixed
 
-- Group Policy Reference recommends safe values for AlwaysInstallElevated and Microsoft Defender's real-time protection.
+- Group Policy Reference recommends safe values for AlwaysInstallElevated, SafeForScripting and Microsoft Defender's real-time protection.
 - Wrong entries in the policy, license, Windows error and event, bounce code and HTTP status tables are corrected or removed.
 - Film development times come from the makers' data sheets, one for each dilution. 16 films without a usable time are gone.
 - JSON, YAML, TOML, XML and CSV conversions keep long numbers, dates, line breaks, nested values and CDATA.

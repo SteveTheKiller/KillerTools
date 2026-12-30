@@ -491,6 +491,11 @@ static void CheckGroupPolicyLookup()
         (@"\Windows\Installer\AlwaysInstallElevated", "0"),
         // 1 switches Defender's real-time protection off.
         (@"\Real-Time Protection\DisableRealtimeMonitoring", "0"),
+        // 1 lets a web page's script install software without asking.
+        (@"\Windows\Installer\SafeForScripting", "0"),
+        // The client and the domain controller each have their own signing policy.
+        (@"\ldap\LDAPClientIntegrity", "Require signing (2)"),
+        (@"\NTDS\Parameters\LDAPServerIntegrity", "Require signing (2)"),
         // 1 is required diagnostic data, and 0 turns it off, on Enterprise only.
         (@"\DataCollection\AllowTelemetry", "1"),
         // The value names are in word16.admx (5568.1000) and AppHVSI.admx (Windows 11 23H2 V2).
