@@ -2,7 +2,7 @@
 
 ## 0.2.1 - Unreleased
 
-0.2.1 adds an IP address lookup and a DNS comparison, and corrects the policy, license, error code and film tables.
+0.2.1 adds an IP address lookup, a speed test and a DNS comparison, and corrects the policy, license, error code and film tables.
 
 ### Security
 
@@ -37,8 +37,9 @@
 ### Added
 
 - IP address lookup shows who an address belongs to, or your own address, provider and approximate city.
+- A speed test measures download, upload, jitter, and latency idle and under load, to Cloudflare's nearest server.
 - DNS lookup can ask Cloudflare and Google for the same record and say whether they agree.
-- The reference tables come in nine more languages: Arabic, Hebrew, Hindi, Indonesian, Korean, Persian, Slovenian, Swedish and Urdu.
+- The reference tables come in eleven more languages: Arabic, Dutch, Hebrew, Hindi, Indonesian, Korean, Persian, Slovenian, Swedish, Thai and Urdu.
 - All 631 products in Microsoft's license list, and more Windows, Intune, Exchange and firewall port entries.
 - 40 more named exploits in CVE lookup, up to December 28, 2026.
 - YAML aliases and merge keys, every standard BIP39 phrase length, and math with remainders and negative exponents.

@@ -34,11 +34,13 @@ const temperatures = await import(pathToFileURL(resolve(site, 'src/tools/tempera
 const chmod = await import(pathToFileURL(resolve(site, 'src/tools/chmod-calculator/chmod-calculator.service.ts')));
 const svg = await import(pathToFileURL(resolve(site, 'src/tools/svg-placeholder-generator/svg-placeholder-generator.service.ts')));
 const caseConverter = await import(pathToFileURL(resolve(site, 'src/tools/case-converter/case-converter.models.ts')));
+const speedTestFile = resolve(site, 'src/tools/speed-test/speed-test.service.ts');
+const speedTest = await import(pathToFileURL(speedTestFile));
 const parityDirectory = await mkdtemp(join(tmpdir(), 'killertools-parity-'));
 const parityFile = join(parityDirectory, 'source.bin');
 const signedPdf = join(parityDirectory, 'signed.pdf');
 await writeFile(parityFile, Buffer.from([0, 1, 2, 254, 255]));
-const fixtureRun = spawnSync('dotnet', ['run', '--project', 'tests/KillerTools.Engine.ParityHost/KillerTools.Engine.ParityHost.csproj', '--no-build'], {
+const fixtureRun = spawnSync('dotnet', ['run', '--project', 'tests/KillerTools.Engine.ParityHost/KillerTools.Engine.ParityHost.csproj', '--verbosity', 'quiet'], {
   cwd: resolve(import.meta.dirname, '..'), input: '[{"operation":"create_pdf_signature_fixture","arguments":{}}]', encoding: 'utf8',
 });
 if (fixtureRun.status !== 0) throw new Error(fixtureRun.stderr || 'Unable to create signed PDF parity fixture');
@@ -243,6 +245,20 @@ oracleOperations.add('compare_dns_resolvers');
 // One address nobody owns, one at a registry, and one that a registry sends on to another.
 for (const address of ['::ffff:10.0.0.1', '8.8.8.8', '200.160.2.3']) requests.push({ operation: 'lookup_ip_address', arguments: { address } });
 oracleOperations.add('lookup_ip_address');
+requests.push({ operation: 'test_internet_speed', arguments: {} });
+// The speeds can't be the same twice, so this compares what is asked and the form of the answer, over a line without a limit.
+async function speedTestShape() {
+  const asked = { pings: 0, downloads: new Set(), uploads: new Set() };
+  const { signal } = new AbortController();
+  const line = sizes => async (bytes, onBytes) => { sizes.add(bytes); await new Promise(setImmediate); onBytes(bytes); };
+  const latency = await speedTest.measureLatency(async () => { asked.pings++; }, signal);
+  const download = await speedTest.measureSpeed(line(asked.downloads), speedTest.limits.download, signal);
+  const upload = await speedTest.measureSpeed(line(asked.uploads), speedTest.limits.upload, signal);
+  const [, server] = /const server = '([^']+)'/.exec(await readFile(speedTestFile, 'utf8'));
+  const sorted = sizes => [...sizes].sort((a, b) => a - b);
+  return { result: { ...latency, download, upload }, server, pings: asked.pings, downloads: sorted(asked.downloads), uploads: sorted(asked.uploads) };
+}
+const withoutSpeeds = value => typeof value === 'number' ? '<measured>' : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutSpeeds(item)])) : value;
 oracleOperations.add('convert_color');
 oracleOperations.add('lookup_mac_vendor');
 oracleOperations.add('crypt_text_private');
@@ -327,6 +343,7 @@ for (const { operation, arguments: input } of requests) {
   if (operation === 'text_statistics') {
     expected.push({ ...statistics.getTextStatistics(input.text), charCount: [...input.text].length }); continue;
   }
+  if (operation === 'test_internet_speed') { expected.push(await speedTestShape()); continue; }
   if (operation === 'convert_case') { expected.push(caseConverter.convertCase(input.text)); continue; }
   if (operation === 'encode_base64') { expected.push({ encoded: base64.textToBase64(input.text, { makeUrlSafe: input.urlSafe }) }); continue; }
   if (operation === 'decode_base64') { expected.push({ text: base64.base64ToText(input.encoded, { makeUrlSafe: input.urlSafe }) }); continue; }
@@ -368,8 +385,8 @@ const run = spawnSync('dotnet', [
   'run',
   '--project',
   'tests/KillerTools.Engine.ParityHost/KillerTools.Engine.ParityHost.csproj',
-  '--verbosity',
-  'quiet',
+  // The first run above has built it.
+  '--no-build',
 ], { cwd: resolve(import.meta.dirname, '..'), input: JSON.stringify(requests), encoding: 'utf8' });
 
 if (run.status !== 0) {
@@ -385,6 +402,12 @@ function normalizeDynamicResults(values) {
       return read;
     }
     if (request.operation === 'generate_qr_code') return { valid: typeof value.svg === 'string' && value.svg.startsWith('<svg') && value.svg.length <= 65536 };
+    if (request.operation === 'test_internet_speed') {
+      // The engine also names its server and measures the latency under load, which the website doesn't show.
+      const { server, download, upload, ...rest } = value.result;
+      const shared = ({ loadedLatency, ...direction }) => direction;
+      return { ...value, result: withoutSpeeds({ ...rest, download: shared(download), upload: shared(upload) }) };
+    }
     if (request.operation === 'lookup_domain_rdap') return { ...value, events: value.events.map(event => event.eventAction === 'last update of RDAP database' ? { ...event, eventDate: '<dynamic>' } : event) };
     if (request.operation !== 'generate_password_private') return value;
     const password = value.password;

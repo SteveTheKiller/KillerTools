@@ -46,6 +46,7 @@ var checks = new (string Name, Action Run)[]
     ("DNS lookup", CheckDnsLookup),
     ("DNS propagation", CheckDnsPropagation),
     ("IP address lookup", CheckIpAddressLookup),
+    ("internet speed test", InternetSpeedTestChecks.Run),
     ("RDAP lookup", CheckRdapLookup),
     ("CVE lookup", CheckCveLookup),
     ("the newest CVEs come first", UtilityAnswerChecks.NewestCvesComeFirst),
@@ -524,7 +525,7 @@ static void CheckGroupPolicyLookup()
 
 static void CheckReferenceTranslations()
 {
-    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl", "sv", "ko", "ar", "he", "fa", "ur", "hi", "id"];
+    string[] expectedLocales = ["bn", "cs", "de", "es", "fr", "hu", "it", "ja", "kk", "no", "pl", "pt", "ru", "tr", "uk", "vi", "zh", "zh-TW", "sl", "sv", "ko", "ar", "he", "fa", "ur", "hi", "id", "nl", "th"];
     Equal(true, expectedLocales.SequenceEqual(ReferenceTranslations.SupportedLocales));
     foreach (var locale in expectedLocales)
     {
@@ -546,6 +547,10 @@ static void CheckReferenceTranslations()
     Equal("Hittades inte", ReferenceTranslations.Translate("http-status-codes", "sv", "Not Found"));
     Equal("Hämtar ett eller flera användarobjekt i Active Directory.", ReferenceTranslations.Translate("powershell-builder", "sv", "Gets one or more Active Directory user objects."));
     Equal("Varning", ReferenceTranslations.Translate("group-policy-reference", "sv", "Warning"));
+    Equal("Niet gevonden", ReferenceTranslations.Translate("http-status-codes", "nl", "Not Found"));
+    Equal("Firewalls en beveiligingsappliances", ReferenceTranslations.Translate("port-protocol-reference", "nl", "Firewall & Security Appliances"));
+    Equal("ไม่พบ", ReferenceTranslations.Translate("http-status-codes", "th", "Not Found"));
+    Equal("ความยาวรหัสผ่านขั้นต่ำ", ReferenceTranslations.Translate("group-policy-reference", "th", "Minimum Password Length"));
     Equal("غير موجود", ReferenceTranslations.Translate("http-status-codes", "ar", "Not Found"));
     Equal("Panjang Kata Sandi Minimum", ReferenceTranslations.Translate("group-policy-reference", "id", "Minimum Password Length"));
     Equal("Brandväggar och säkerhetsenheter", ReferenceTranslations.Translate("port-protocol-reference", "sv", "Firewall & Security Appliances"));

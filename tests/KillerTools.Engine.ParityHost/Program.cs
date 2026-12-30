@@ -76,7 +76,8 @@ foreach (var request in input.RootElement.EnumerateArray())
         "lookup_mac_vendor" => MacVendorResult(arguments),
         "lookup_domain_dns" => DnsResult(arguments),
         "compare_dns_resolvers" => DnsPropagation(arguments),
-        "lookup_ip_address" => IpAddressLookup.LookupAsync(arguments.GetProperty("address").GetString()!).GetAwaiter().GetResult(),
+        "test_internet_speed" => SpeedTestShape(),
+        "lookup_ip_address" =>IpAddressLookup.LookupAsync(arguments.GetProperty("address").GetString()!).GetAwaiter().GetResult(),
         "lookup_domain_rdap" => RdapResult(arguments),
         "lookup_cve" => CveLookup.LookupAsync(arguments.GetProperty("query").GetString()!).GetAwaiter().GetResult(),
         "generate_spf_record" => SpfResult(arguments),
@@ -312,6 +313,15 @@ static object DnsPropagation(JsonElement arguments)
 {
     var result = DomainDnsLookup.CompareResolversAsync(arguments.GetProperty("name").GetString()!, arguments.GetProperty("type").GetString()!).GetAwaiter().GetResult();
     return new { name = result.Name, type = result.Type, agree = result.Agree, resolvers = result.Resolvers.Select(resolver => new { name = resolver.Name, filters = resolver.Filters, answered = resolver.Answered, status = resolver.Status, ttl = resolver.Ttl, answers = resolver.Answers.Select(answer => new { name = answer.Name, type = answer.Type, ttl = answer.Ttl, data = answer.Data }) }) };
+}
+
+// The website's test runs over the same kind of line: endless, and nothing leaves this computer.
+static object SpeedTestShape()
+{
+    var line = new EndlessLine();
+    using var client = new HttpClient(line);
+    var result = InternetSpeedTest.RunAsync(client).GetAwaiter().GetResult();
+    return new { result, server = string.Join(' ', line.Servers), pings = line.Pings, downloads = line.Downloads, uploads = line.Uploads };
 }
 
 static object RdapResult(JsonElement arguments)
