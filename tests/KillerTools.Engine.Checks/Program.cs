@@ -98,6 +98,7 @@ var checks = new (string Name, Action Run)[]
     ("bcrypt", CheckBcrypt),
     ("password strength", CheckPasswordStrength),
     ("well-known passwords are weak", UtilityAnswerChecks.WellKnownPasswordsAreWeak),
+    ("long crack times are one rounded unit", UtilityAnswerChecks.LongCrackTimesAreOneRoundedUnit),
     ("nested JSON survives CSV", UtilityAnswerChecks.NestedJsonSurvivesCsv),
     ("Markdown has tables", UtilityAnswerChecks.MarkdownHasTables),
     ("a meta tag error names the field", UtilityAnswerChecks.MetaTagErrorNamesTheField),

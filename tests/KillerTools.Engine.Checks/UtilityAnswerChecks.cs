@@ -411,6 +411,19 @@ internal static class UtilityAnswerChecks
         Equal(false, PasswordStrength.Analyze("").WellKnown);
     }
 
+    public static void LongCrackTimesAreOneRoundedUnit()
+    {
+        static string Time(double seconds) => PasswordStrength.Analyze("ab", 26 * 26 / seconds).CrackDurationFormatted;
+        const double millennium = 31_536_000_000;
+        Equal("1 millennium, 5 centuries", Time(millennium * 1.5001));
+        Equal("15,091 millennia, 3 centuries", PasswordStrength.Analyze("Kv7#Lq2$wZ9!").CrackDurationFormatted);
+        // Past 2^53 seconds a remainder would be made up.
+        Equal("1,230,000 millennia", Time(millennium * 1_234_567.8));
+        Equal("5.01 × 10^51 millennia", Time(millennium * 5.00641650247645e51));
+        Equal("1 × 10^13 millennia", Time(millennium * 9.999e12));
+        Equal("more than 10^100 millennia", PasswordStrength.Analyze(new string('x', 9) + new string('Q', 700)).CrackDurationFormatted);
+    }
+
     private sealed class AnsweringHandler(Func<HttpRequestMessage, (int Status, string Body)> answer) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

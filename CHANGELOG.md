@@ -23,7 +23,7 @@
 - PDF signature checks report unsigned PDFs, missing files, and changes after the last signature.
 - PowerShell Builder writes switches, secure strings and objects correctly, and uses the current cmdlet names.
 - CVE searches show the newest first. Domain lookup says when a domain isn't registered and takes international endings.
-- Well-known passwords never count as strong, bcrypt warns past 72 bytes, and ULIDs sort in order.
+- Well-known passwords never count as strong, very long crack times are one rounded number, bcrypt warns past 72 bytes, and ULIDs sort in order.
 - The temperature, number base, Roman numeral, subnet, cron and film exposure tools give exact results and explain refused input.
 - The text, HTML entity, color, URL, meta tag and user agent tools follow the web standards.
 - Lookups by number or code put the exact match first.

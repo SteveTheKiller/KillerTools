@@ -13,6 +13,9 @@ public static class PasswordStrength
     // About half a million variations of the well-known ones are tried before anything else.
     private const double WellKnownEntropy = 19;
 
+    // Past 2^53 a double no longer counts single seconds.
+    private const double LargestExactSeconds = 9_007_199_254_740_992;
+
     // Without capitals, look-alike signs and what stands before and after.
     private static readonly HashSet<string> WellKnownWords = new(
         """
@@ -29,7 +32,7 @@ public static class PasswordStrength
 
     private static readonly (string Unit, double Seconds, string Plural)[] TimeUnits =
     [
-        ("millenium", 31_536_000_000, "millennia"), ("century", 3_153_600_000, "centuries"),
+        ("millennium", 31_536_000_000, "millennia"), ("century", 3_153_600_000, "centuries"),
         ("decade", 315_360_000, "decades"), ("year", 31_536_000, "years"),
         ("month", 2_592_000, "months"), ("week", 604_800, "weeks"),
         ("day", 86_400, "days"), ("hour", 3_600, "hours"),
@@ -93,23 +96,27 @@ public static class PasswordStrength
     {
         if (seconds <= 0.001) return "Instantly";
         if (seconds <= 1) return "Less than a second";
+        if (seconds >= LargestExactSeconds) return RoundedMillennia(seconds / TimeUnits[0].Seconds);
         var parts = new List<string>(2);
         foreach (var (unit, secondsInUnit, plural) in TimeUnits)
         {
             var quantity = System.Math.Floor(seconds / secondsInUnit);
             seconds %= secondsInUnit;
             if (quantity <= 0) continue;
-            var formatted = unit == "millenium" ? FormatMillennia(quantity) : quantity.ToString("0", CultureInfo.InvariantCulture);
-            parts.Add($"{formatted} {(quantity > 1 ? plural : unit)}");
+            parts.Add($"{quantity.ToString("#,0", CultureInfo.InvariantCulture)} {(quantity > 1 ? plural : unit)}");
             if (parts.Count == 2) break;
         }
         return string.Join(", ", parts);
     }
 
-    private static string FormatMillennia(double value)
+    // Three digits, because the rest of such a number, and any smaller unit after it, would be made up.
+    private static string RoundedMillennia(double millennia)
     {
-        var raw = value.ToString("G15", CultureInfo.InvariantCulture).Replace("E", "e", StringComparison.Ordinal);
-        if (raw.Contains('e')) return raw;
-        return value % 1 == 0 ? value.ToString("N0", CultureInfo.GetCultureInfo("en-US")) : value.ToString("0.00", CultureInfo.InvariantCulture);
+        if (double.IsInfinity(millennia)) return "more than 10^100 millennia";
+        var parts = millennia.ToString("E2", CultureInfo.InvariantCulture).Split('E');
+        var (digits, exponent) = (decimal.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
+        return (exponent < 12
+            ? (digits * (decimal)System.Math.Pow(10, exponent)).ToString("#,0", CultureInfo.InvariantCulture)
+            : $"{digits.ToString("0.##", CultureInfo.InvariantCulture)} × 10^{exponent}") + " millennia";
     }
 }
