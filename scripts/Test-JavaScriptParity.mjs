@@ -411,6 +411,11 @@ function normalizeDynamicResults(values) {
       return { ...value, result: withoutSpeeds({ ...rest, download: shared(download), upload: shared(upload) }) };
     }
     if (request.operation === 'lookup_domain_rdap') return { ...value, events: value.events.map(event => event.eventAction === 'last update of RDAP database' ? { ...event, eventDate: '<dynamic>' } : event) };
+    if (request.operation === 'lookup_cve') {
+      // The website's old server doesn't know GitHub. What a search finds there is checked on both sides with the recorded answers in github-advisories.json.
+      const { sources, ...rest } = value;
+      return { ...rest, results: value.results.map(({ foundIn, ghsaId, summary, project, ...result }) => result) };
+    }
     if (request.operation !== 'generate_password_private') return value;
     const password = value.password;
     if (request.arguments.mode === 'random') return { valid: password.length === 20 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password) && !/[0O1lI|`'".,;:{}[\]()\\/]/.test(password) };

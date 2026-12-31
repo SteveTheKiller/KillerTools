@@ -7,6 +7,7 @@ KillerTools is the open-source .NET 10 engine behind the utilities on [killertoo
 - Every utility from the website, in one native library
 - Works on its own, without MCP, a desktop interface, or Windows APIs
 - Results checked against the website's own code
+- Finds vulnerabilities in the National Vulnerability Database and GitHub's security advisories
 - Reads QR codes in the browser through WebAssembly
 - Reads Wi-Fi details from QR codes
 - Keeps your images in your browser, with no network requests

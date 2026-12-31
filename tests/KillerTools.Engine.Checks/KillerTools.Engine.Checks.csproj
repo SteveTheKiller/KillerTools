@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Data\*" />
     <ProjectReference Include="../../src/KillerTools.Engine/KillerTools.Engine.csproj" />
   </ItemGroup>
 </Project>

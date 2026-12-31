@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 namespace KillerTools.Engine.Reference;
 
 public sealed record CveChain([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("otherCves")] IReadOnlyList<string> OtherCves);
+/// <summary>One vulnerability. Its id is the CVE number, or GitHub's number when it has no CVE number.</summary>
 public sealed record CveSummary(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("published")] string? Published,
@@ -16,15 +17,26 @@ public sealed record CveSummary(
     [property: JsonPropertyName("vector")] string? Vector,
     [property: JsonPropertyName("cisaExploited")] bool CisaExploited,
     [property: JsonPropertyName("chains")] IReadOnlyList<CveChain> Chains,
-    [property: JsonPropertyName("url")] string Url);
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("foundIn")] IReadOnlyList<string> FoundIn,
+    [property: JsonPropertyName("ghsaId")] string? GhsaId,
+    [property: JsonPropertyName("summary")] string? Summary,
+    [property: JsonPropertyName("project")] string? Project);
+/// <summary>What a source did for this search. Its status is answered, notAsked, limitReached or unavailable.</summary>
+public sealed record CveSource(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("message")] string? Message);
 public sealed record CveLookupResult(
     [property: JsonPropertyName("totalResults")] int TotalResults,
     [property: JsonPropertyName("results")] IReadOnlyList<CveSummary> Results,
-    [property: JsonPropertyName("aliasIds")] IReadOnlyList<string>? AliasIds);
+    [property: JsonPropertyName("aliasIds")] IReadOnlyList<string>? AliasIds,
+    [property: JsonPropertyName("sources")] IReadOnlyList<CveSource> Sources);
 
 public static partial class CveLookup
 {
     private const int PageSize = 10;
+    private const string DatabaseName = "NVD";
     private const string Proxy ="https://nvd-proxy.cst-498.workers.dev/";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly IReadOnlyDictionary<string, string[]> Aliases = LoadAliases();
@@ -36,34 +48,76 @@ public static partial class CveLookup
     {
         query = query.Trim();
         if (query.Length is < 2 or > 80) throw new ArgumentOutOfRangeException(nameof(query));
+        client ??= Client;
         Aliases.TryGetValue(query.ToLowerInvariant(), out var aliasIds);
-        JsonElement[] vulnerabilities;
-        int totalResults;
         if (aliasIds is not null)
         {
-            var pages = await Task.WhenAll(aliasIds.Take(10).Select(id => FetchAsync(id, true, client ?? Client, cancellationToken))).ConfigureAwait(false);
-            vulnerabilities = pages.SelectMany(Vulnerabilities).ToArray();
-            totalResults = vulnerabilities.Length;
+            var pages = await Task.WhenAll(aliasIds.Take(10).Select(id => FetchAsync(id, true, client, cancellationToken))).ConfigureAwait(false);
+            CveSummary[] named = [.. pages.SelectMany(Vulnerabilities).Select(Parse)];
+            return new CveLookupResult(named.Length, named, aliasIds, [Answered(), GitHubAdvisories.NotAsked("The name belongs to CVE numbers that the NVD was asked for.")]);
         }
-        else
-        {
-            var exact = CveIdRegex().IsMatch(query);
-            var page = await FetchAsync(query, exact, client ?? Client, cancellationToken).ConfigureAwait(false);
-            vulnerabilities = Vulnerabilities(page).ToArray();
-            totalResults = page.TryGetProperty("totalResults", out var total) && total.TryGetInt32(out var count) ? count : vulnerabilities.Length;
-            // The database lists the oldest first and can't turn that around, so the newest are on its last page.
-            if (!exact && totalResults > PageSize)
-                vulnerabilities = Vulnerabilities(await FetchAsync(query, false, client ?? Client, cancellationToken, totalResults - PageSize).ConfigureAwait(false)).ToArray();
-            vulnerabilities = [.. vulnerabilities.OrderByDescending(item => item.TryGetProperty("cve", out var cve) ? String(cve, "published") : null, StringComparer.Ordinal)];
-        }
-        var results = vulnerabilities.Take(10).Select(Parse).ToArray();
-        return new CveLookupResult(totalResults, results, aliasIds);
+
+        var github = new GitHubAdvisories(client, cancellationToken);
+        if (GitHubAdvisories.IsAdvisoryNumber(query)) return await LookupAdvisoryAsync(query, github, client, cancellationToken).ConfigureAwait(false);
+
+        var exact = CveIdRegex().IsMatch(query);
+        var search = exact ? null : github.SearchAsync(query);
+        (int Total, IReadOnlyList<CveSummary> Results) database = (0, []);
+        Exception? problem = null;
+        try { database = await SearchDatabaseAsync(query, exact, client, cancellationToken).ConfigureAwait(false); }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested) { problem = exception; }
+
+        var (advisories, source) = search is not null ? await search.ConfigureAwait(false)
+            : database.Results.Count == 0 ? await github.FindCveAsync(query).ConfigureAwait(false)
+            : ([], GitHubAdvisories.NotAsked("The NVD has this CVE."));
+        // Without the database, an empty answer would look as if there was nothing to find.
+        if (problem is not null && advisories.Count == 0) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
+
+        var results = Merge(database.Results, advisories);
+        return new CveLookupResult(System.Math.Max(database.Total + advisories.Count(item => item.Id == item.GhsaId), results.Count), results, null, [problem is null ? Answered() : Unavailable(), source]);
     }
+
+    private static async Task<CveLookupResult> LookupAdvisoryAsync(string query, GitHubAdvisories github, HttpClient client, CancellationToken cancellationToken)
+    {
+        var (advisories, source) = await github.SearchAsync(query).ConfigureAwait(false);
+        if (advisories.Count == 0 || advisories[0].Id == advisories[0].GhsaId)
+            return new CveLookupResult(advisories.Count, advisories, null, [new CveSource(DatabaseName, "notAsked", "The NVD is searched by CVE number, and none is known for this advisory."), source]);
+        IReadOnlyList<CveSummary> record = [];
+        var database = Answered();
+        try { record = (await SearchDatabaseAsync(advisories[0].Id, true, client, cancellationToken).ConfigureAwait(false)).Results; }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { database = Unavailable(); }
+        var results = Merge(record, advisories);
+        return new CveLookupResult(results.Count, results, null, [database, source]);
+    }
+
+    private static async Task<(int Total, IReadOnlyList<CveSummary> Results)> SearchDatabaseAsync(string query, bool exact, HttpClient client, CancellationToken cancellationToken)
+    {
+        var page = await FetchAsync(query, exact, client, cancellationToken).ConfigureAwait(false);
+        var vulnerabilities = Vulnerabilities(page).ToArray();
+        var totalResults = page.TryGetProperty("totalResults", out var total) && total.TryGetInt32(out var count) ? count : vulnerabilities.Length;
+        // The database lists the oldest first and can't turn that around, so the newest are on its last page.
+        if (!exact && totalResults > PageSize)
+            vulnerabilities = Vulnerabilities(await FetchAsync(query, false, client, cancellationToken, totalResults - PageSize).ConfigureAwait(false)).ToArray();
+        return (totalResults, [.. vulnerabilities.OrderByDescending(item => item.TryGetProperty("cve", out var cve) ? String(cve, "published") : null, StringComparer.Ordinal).Take(PageSize).Select(Parse)]);
+    }
+
+    /// <summary>A CVE that both have keeps the database's record, with GitHub's number and title. GitHub adds up to ten more.</summary>
+    private static IReadOnlyList<CveSummary> Merge(IReadOnlyList<CveSummary> database, IReadOnlyList<CveSummary> advisories)
+    {
+        if (advisories.Count == 0) return database;
+        var known = database.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var both = database.Select(item => advisories.FirstOrDefault(advisory => string.Equals(advisory.Id, item.Id, StringComparison.OrdinalIgnoreCase)) is { } advisory
+            ? item with { FoundIn = [DatabaseName, GitHubAdvisories.Name], GhsaId = advisory.GhsaId, Summary = advisory.Summary, Project = advisory.Project } : item);
+        return [.. both.Concat(advisories.Where(advisory => !known.Contains(advisory.Id)).Take(PageSize)).OrderByDescending(item => item.Published, StringComparer.Ordinal)];
+    }
+
+    private static CveSource Answered() => new(DatabaseName, "answered", null);
+    private static CveSource Unavailable() => new(DatabaseName, "unavailable", "The NVD couldn't be asked, so its CVEs are missing here.");
 
     private static async Task<JsonElement> FetchAsync(string query, bool exact, HttpClient client, CancellationToken cancellationToken, int start = 0)
     {
         var key = $"{(exact ? "id" : "keyword")}:{start}:{query}";
-        lock (CacheLock) if (Cache.TryGetValue(key, out var cached) && cached.Until > DateTimeOffset.UtcNow) return cached.Value;
+        if (Cached(key) is { } cached) return cached;
         var url = exact
             ? $"{Proxy}?cveId={Uri.EscapeDataString(query.ToUpperInvariant())}"
             : $"{Proxy}?keywordSearch={Uri.EscapeDataString(query)}&keywordExactMatch=&resultsPerPage={PageSize}{(start == 0 ? "" : $"&startIndex={start}")}";
@@ -73,12 +127,22 @@ public static partial class CveLookup
         using var document = await ReadBoundedAsync(stream, cancellationToken).ConfigureAwait(false);
         if (!document.RootElement.TryGetProperty("vulnerabilities", out var values) || values.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Invalid CVE response");
         var root = document.RootElement.Clone();
+        Keep(key, root);
+        return root;
+    }
+
+    internal static JsonElement? Cached(string key)
+    {
+        lock (CacheLock) return Cache.TryGetValue(key, out var cached) && cached.Until > DateTimeOffset.UtcNow ? cached.Value : null;
+    }
+
+    internal static void Keep(string key, JsonElement value)
+    {
         lock (CacheLock)
         {
             if (Cache.Count >= 64) Cache.Remove(Cache.Keys.First());
-            Cache[key] = (DateTimeOffset.UtcNow.AddMinutes(5), root);
+            Cache[key] = (DateTimeOffset.UtcNow.AddMinutes(5), value);
         }
-        return root;
     }
 
     private static IEnumerable<JsonElement> Vulnerabilities(JsonElement page) => page.GetProperty("vulnerabilities").EnumerateArray().Select(item => item.Clone());
@@ -108,11 +172,12 @@ public static partial class CveLookup
         }
         var vector = score.ValueKind == JsonValueKind.Object ? String(score, "vectorString") : null;
         var baseScore = score.ValueKind == JsonValueKind.Object && score.TryGetProperty("baseScore", out var number) && number.TryGetDouble(out var value) ? value : (double?)null;
-        return new CveSummary(id, String(cve, "published"), String(cve, "lastModified"), descriptionText, severity, baseScore, vector, cve.TryGetProperty("cisaExploitAdd", out _), Chains.GetValueOrDefault(id.ToUpperInvariant()) ?? [], $"https://nvd.nist.gov/vuln/detail/{id}");
+        return new CveSummary(id, String(cve, "published"), String(cve, "lastModified"), descriptionText, severity, baseScore, vector, cve.TryGetProperty("cisaExploitAdd", out _), ChainsOf(id), $"https://nvd.nist.gov/vuln/detail/{id}", [DatabaseName], null, null, null);
     }
 
-    private static string? String(JsonElement value, string name) => value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
-    private static async Task<JsonDocument> ReadBoundedAsync(Stream stream, CancellationToken cancellationToken)
+    internal static IReadOnlyList<CveChain> ChainsOf(string? cve) => cve is null ? [] : Chains.GetValueOrDefault(cve.ToUpperInvariant()) ?? [];
+    internal static string? String(JsonElement value, string name) => value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
+    internal static async Task<JsonDocument> ReadBoundedAsync(Stream stream, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[8192];
