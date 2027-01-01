@@ -19,6 +19,7 @@
 - Film development times come from the makers' data sheets, one for each dilution. 16 films without a usable time are gone.
 - JSON, YAML, TOML, XML and CSV conversions keep long numbers, dates, line breaks, nested values and CDATA.
 - SQL that is nested too deeply is refused instead of crashing, and QR reading stops after two seconds.
+- QR codes with an authenticator sign-in or text encrypted in KillerTools can be read and copied, and a blocked link says why.
 - SPF and DMARC records are always valid. Email headers show IPv6 addresses and read named time zones.
 - PDF signature checks report unsigned PDFs, missing files, and changes after the last signature.
 - PowerShell Builder writes switches, secure strings and objects correctly, and uses the current cmdlet names.

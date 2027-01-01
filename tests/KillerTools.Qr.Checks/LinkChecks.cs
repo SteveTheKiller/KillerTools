@@ -45,6 +45,18 @@ internal static class LinkChecks
             Program.Equal(QrLinkDisposition.Blocked, QrLink.Check(payload).Disposition, payload + " cannot launch a handler");
         foreach (string payload in new[] { "A note to copy", "WIFI:S:Shop;T:WPA;P:secret;;", "mailto:help@example.com", "tel:+15551234567", "sms:+15551234567", "bitcoin:address", "BEGIN:VCARD\nVERSION:3.0\nEND:VCARD" })
             Program.Equal(QrLinkDisposition.DisplayOnly, QrLink.Check(payload).Disposition, payload + " is display and copy only");
+        foreach (string payload in new[] { "otpauth://totp/Example:me%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example", "OTPAUTH-MIGRATION://offline?data=CjEKCkhlbGxv", "kt1:04oOdFPq7x" })
+            Program.Equal(QrLinkDisposition.DisplayOnly, QrLink.Check(payload).Disposition, payload + " is display and copy only");
+        foreach (string payload in new[] { "javascript:alert(1)", "file:///C:/Windows/notepad.exe", "data:text/html,hello", "ms-settings:privacy" })
+            Blocks(payload, "UnsupportedScheme");
+        Blocks("http://", "InvalidAddress");
+    }
+
+    private static void Blocks(string payload, string reason)
+    {
+        var result = QrLink.Check(payload);
+        Program.Equal(QrLinkDisposition.Blocked, result.Disposition, payload + " is blocked");
+        Program.Equal(reason, string.Join('|', result.Warnings), payload + " says why it is blocked");
     }
 
     private static void Warns(string url, string warning)
